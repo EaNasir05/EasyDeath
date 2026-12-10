@@ -110,6 +110,3 @@ InitTestScene*.unity*
 
 # Custom filters
 Assets/Samples
-Packages/Yarn Spinner Samples
-Packages/dev.yarnspinner.unity.samples
-*YarnSpinner.Unity.Samples*
