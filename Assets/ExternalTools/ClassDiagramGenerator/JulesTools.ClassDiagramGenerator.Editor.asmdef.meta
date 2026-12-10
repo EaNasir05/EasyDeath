@@ -1,0 +1,14 @@
+fileFormatVersion: 2
+guid: 5ac327671c1c15641b798f70fc4ee134
+AssemblyDefinitionImporter:
+  externalObjects: {}
+  userData: 
+  assetBundleName: 
+  assetBundleVariant: 
+AssetOrigin:
+  serializedVersion: 1
+  productId: 323124
+  packageName: Class Diagram Generator
+  packageVersion: 3.0.0
+  assetPath: Assets/ClassDiagramGenerator/JulesTools.ClassDiagramGenerator.Editor.asmdef
+  uploadId: 1075156

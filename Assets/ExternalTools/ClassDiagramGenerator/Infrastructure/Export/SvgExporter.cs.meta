@@ -1,0 +1,9 @@
+fileFormatVersion: 2
+guid: 120a57f2572ecf941b6e28d63c82b679
+AssetOrigin:
+  serializedVersion: 1
+  productId: 323124
+  packageName: Class Diagram Generator
+  packageVersion: 3.0.0
+  assetPath: Assets/ClassDiagramGenerator/Infrastructure/Export/SvgExporter.cs
+  uploadId: 1075156

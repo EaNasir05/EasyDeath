@@ -1,0 +1,16 @@
+fileFormatVersion: 2
+guid: 58afab079d8cc634287070be87e4f02f
+NativeFormatImporter:
+  externalObjects: {}
+  mainObjectFileID: 11400000
+  userData: 
+  assetBundleName: 
+  assetBundleVariant: 
+AssetOrigin:
+  serializedVersion: 1
+  productId: 421966
+  packageName: Ultimate Preview 2 - FREE
+  packageVersion: 2.1
+  assetPath: Assets/Voxel Labs/Ultimate Preview/Editor/Resources/VoxelLabs.UltimatePreview/Settings/UltimatePreview
+    - Settings.asset
+  uploadId: 1057920

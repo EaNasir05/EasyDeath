@@ -1,0 +1,14 @@
+fileFormatVersion: 2
+guid: 20feaf36b8f172847aa042e0edb4061b
+AssemblyDefinitionImporter:
+  externalObjects: {}
+  userData: 
+  assetBundleName: 
+  assetBundleVariant: 
+AssetOrigin:
+  serializedVersion: 1
+  productId: 323124
+  packageName: Class Diagram Generator
+  packageVersion: 3.0.0
+  assetPath: Assets/JulesTools/Core/JulesTools.Core.Editor.asmdef
+  uploadId: 1075156

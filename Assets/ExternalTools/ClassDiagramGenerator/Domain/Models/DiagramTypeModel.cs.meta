@@ -1,0 +1,10 @@
+﻿fileFormatVersion: 2
+guid: 028e72af4cb64355afe9422b8dcb385b
+timeCreated: 1775840256
+AssetOrigin:
+  serializedVersion: 1
+  productId: 323124
+  packageName: Class Diagram Generator
+  packageVersion: 3.0.0
+  assetPath: Assets/ClassDiagramGenerator/Domain/Models/DiagramTypeModel.cs
+  uploadId: 1075156

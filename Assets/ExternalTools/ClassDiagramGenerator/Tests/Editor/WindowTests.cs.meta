@@ -1,0 +1,9 @@
+fileFormatVersion: 2
+guid: 0db77237256391e4c913aed2df49aca5
+AssetOrigin:
+  serializedVersion: 1
+  productId: 323124
+  packageName: Class Diagram Generator
+  packageVersion: 3.0.0
+  assetPath: Assets/ClassDiagramGenerator/Tests/Editor/WindowTests.cs
+  uploadId: 1075156

@@ -1,0 +1,14 @@
+fileFormatVersion: 2
+guid: dfcda557bd0761f4b954524a524723fd
+TextScriptImporter:
+  externalObjects: {}
+  userData: 
+  assetBundleName: 
+  assetBundleVariant: 
+AssetOrigin:
+  serializedVersion: 1
+  productId: 323124
+  packageName: Class Diagram Generator
+  packageVersion: 3.0.0
+  assetPath: Assets/JulesTools/Core/Third-Party Notices.txt
+  uploadId: 1075156

@@ -1,0 +1,9 @@
+fileFormatVersion: 2
+guid: 7f303d626a668844f9f0fd5c3ba96f19
+AssetOrigin:
+  serializedVersion: 1
+  productId: 323124
+  packageName: Class Diagram Generator
+  packageVersion: 3.0.0
+  assetPath: Assets/ClassDiagramGenerator/Infrastructure/Analysis/SourceTypeLocator.cs
+  uploadId: 1075156

@@ -1,0 +1,14 @@
+fileFormatVersion: 2
+guid: a567ca642b53c3a4fb5c9e7a22d48448
+AssemblyDefinitionImporter:
+  externalObjects: {}
+  userData: 
+  assetBundleName: 
+  assetBundleVariant: 
+AssetOrigin:
+  serializedVersion: 1
+  productId: 421966
+  packageName: Ultimate Preview 2 - FREE
+  packageVersion: 2.1
+  assetPath: Assets/Voxel Labs/Shared/Editor/Scripts/UIElements/VoxelLabs.Shared.UIElements.asmdef
+  uploadId: 1057920

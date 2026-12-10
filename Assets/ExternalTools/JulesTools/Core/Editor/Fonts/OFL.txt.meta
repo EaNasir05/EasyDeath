@@ -1,0 +1,14 @@
+fileFormatVersion: 2
+guid: 0c61c1881024322458b9d50bea7505a1
+TextScriptImporter:
+  externalObjects: {}
+  userData: 
+  assetBundleName: 
+  assetBundleVariant: 
+AssetOrigin:
+  serializedVersion: 1
+  productId: 323124
+  packageName: Class Diagram Generator
+  packageVersion: 3.0.0
+  assetPath: Assets/JulesTools/Core/Editor/Fonts/OFL.txt
+  uploadId: 1075156

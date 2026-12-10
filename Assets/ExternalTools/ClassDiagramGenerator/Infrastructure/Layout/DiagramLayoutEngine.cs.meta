@@ -1,0 +1,9 @@
+fileFormatVersion: 2
+guid: d890ac621ee7bad4189b981cef1ec5de
+AssetOrigin:
+  serializedVersion: 1
+  productId: 323124
+  packageName: Class Diagram Generator
+  packageVersion: 3.0.0
+  assetPath: Assets/ClassDiagramGenerator/Infrastructure/Layout/DiagramLayoutEngine.cs
+  uploadId: 1075156

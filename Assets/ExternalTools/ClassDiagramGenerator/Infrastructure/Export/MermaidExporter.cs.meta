@@ -1,0 +1,9 @@
+fileFormatVersion: 2
+guid: e014a5db52422834193fd34ca4bd1695
+AssetOrigin:
+  serializedVersion: 1
+  productId: 323124
+  packageName: Class Diagram Generator
+  packageVersion: 3.0.0
+  assetPath: Assets/ClassDiagramGenerator/Infrastructure/Export/MermaidExporter.cs
+  uploadId: 1075156

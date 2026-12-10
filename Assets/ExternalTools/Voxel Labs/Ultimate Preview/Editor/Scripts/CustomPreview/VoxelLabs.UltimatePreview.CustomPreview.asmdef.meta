@@ -1,0 +1,14 @@
+fileFormatVersion: 2
+guid: 03a573916d02212479af63300bed96a9
+AssemblyDefinitionImporter:
+  externalObjects: {}
+  userData: 
+  assetBundleName: 
+  assetBundleVariant: 
+AssetOrigin:
+  serializedVersion: 1
+  productId: 421966
+  packageName: Ultimate Preview 2 - FREE
+  packageVersion: 2.1
+  assetPath: Assets/Voxel Labs/Ultimate Preview/Editor/Scripts/CustomPreview/VoxelLabs.UltimatePreview.CustomPreview.asmdef
+  uploadId: 1057920

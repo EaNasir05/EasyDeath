@@ -1,0 +1,7 @@
+JulesTools Core uses the following third-party component.
+
+Component: Anton (font, Anton-Regular.ttf)
+Authors: The Anton Project Authors (https://github.com/googlefonts/AntonFont)
+License: SIL Open Font License 1.1
+License text: Editor/Fonts/OFL.txt
+Used for: the tool name in the header of JulesTools editor windows.

@@ -1,0 +1,9 @@
+fileFormatVersion: 2
+guid: 0e4b9b3f57254b2489fa992541c4b962
+AssetOrigin:
+  serializedVersion: 1
+  productId: 323124
+  packageName: Class Diagram Generator
+  packageVersion: 3.0.0
+  assetPath: Assets/ClassDiagramGenerator/Application/Abstractions/IDiagramAnalyzer.cs
+  uploadId: 1075156

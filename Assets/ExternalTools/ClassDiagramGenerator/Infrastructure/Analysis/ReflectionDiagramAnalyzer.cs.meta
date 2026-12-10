@@ -1,0 +1,9 @@
+fileFormatVersion: 2
+guid: 185bae482b73bea4092918eecc7692d3
+AssetOrigin:
+  serializedVersion: 1
+  productId: 323124
+  packageName: Class Diagram Generator
+  packageVersion: 3.0.0
+  assetPath: Assets/ClassDiagramGenerator/Infrastructure/Analysis/ReflectionDiagramAnalyzer.cs
+  uploadId: 1075156

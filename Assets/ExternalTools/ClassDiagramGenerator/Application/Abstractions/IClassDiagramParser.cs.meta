@@ -1,0 +1,10 @@
+﻿fileFormatVersion: 2
+guid: 3e7bfd5ff8dd40b4b417f898461f7fa8
+timeCreated: 1775840213
+AssetOrigin:
+  serializedVersion: 1
+  productId: 323124
+  packageName: Class Diagram Generator
+  packageVersion: 3.0.0
+  assetPath: Assets/ClassDiagramGenerator/Application/Abstractions/IClassDiagramParser.cs
+  uploadId: 1075156

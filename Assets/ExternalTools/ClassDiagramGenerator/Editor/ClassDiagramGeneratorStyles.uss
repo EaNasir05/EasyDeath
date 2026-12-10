@@ -1,0 +1,301 @@
+/* Class Diagram Generator: layout only. Colours, type and shared pieces come from
+   JulesTools Core (JulesTools.uss); nothing here sets a colour of its own, every colour is a var(--jt-...). */
+
+.cdg-body {
+    flex-grow: 1;
+    min-height: 0;
+}
+
+/* ---------- Left: source and scripts ---------- */
+
+.cdg-side {
+    width: 320px;
+    flex-shrink: 0;
+}
+
+.jt-root .cdg-scan-all {
+    flex-shrink: 0;
+    margin: 0;
+}
+
+.jt-root .cdg-search {
+    flex-shrink: 0;
+    width: auto;
+    margin: 0 0 4px 0;
+}
+
+.cdg-list-toolbar {
+    flex-direction: row;
+    align-items: center;
+    flex-shrink: 0;
+    margin-bottom: 6px;
+}
+
+.jt-root .cdg-list-toolbar .unity-button {
+    flex-grow: 1;
+    margin: 0 0 0 4px;
+}
+
+.jt-root .cdg-list-toolbar .unity-button:first-child {
+    margin-left: 0;
+}
+
+.jt-root .cdg-script-row__include {
+    flex-shrink: 0;
+    margin: 0 6px 0 0;
+}
+
+.jt-root .cdg-script-row__name {
+    flex-shrink: 0;
+    max-width: 55%;
+    margin: 0 12px 0 0;
+    padding: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.jt-root .cdg-script-row__folder {
+    flex-grow: 1;
+    flex-shrink: 1;
+    margin: 0;
+    padding: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    -unity-text-align: middle-right;
+}
+
+.jt-root .cdg-hint {
+    flex-shrink: 0;
+    margin: 6px 0 0 0;
+    padding: 0;
+    font-size: 10px;
+    white-space: normal;
+}
+
+/* ---------- Right: preview and output ---------- */
+
+.cdg-main {
+    flex-grow: 1;
+    min-width: 0;
+}
+
+.cdg-preview-bar {
+    flex-direction: row;
+    align-items: center;
+    flex-shrink: 0;
+    min-height: 30px;
+    padding: 4px 12px;
+    border-bottom-width: 1px;
+    border-bottom-color: var(--unity-colors-default-border);
+}
+
+.jt-root .cdg-preview-bar__title {
+    flex-grow: 1;
+    flex-shrink: 1;
+    margin: 0 12px 0 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.jt-root .cdg-option {
+    flex-shrink: 0;
+    margin: 0 14px 0 0;
+}
+
+.jt-root .cdg-zoom {
+    flex-shrink: 0;
+    min-width: 40px;
+    margin: 0 6px 0 0;
+    padding: 0;
+    -unity-text-align: middle-right;
+}
+
+.jt-root .cdg-preview-bar .unity-button {
+    margin: 0;
+}
+
+.cdg-output {
+    flex-shrink: 0;
+    padding: 10px 12px 4px 12px;
+    border-top-width: 1px;
+    border-top-color: var(--unity-colors-default-border);
+}
+
+.cdg-format-note {
+    margin-top: 2px;
+}
+
+/* ---------- Canvas ---------- */
+
+.cdg-canvas {
+    flex-grow: 1;
+    min-height: 120px;
+    overflow: hidden;
+    background-color: var(--jt-canvas);
+    --cdg-canvas: var(--jt-canvas);
+    --cdg-grid: var(--jt-canvas-grid);
+    --cdg-line: var(--jt-line);
+    --cdg-line-strong: var(--jt-line-strong);
+    --cdg-accent: var(--jt-accent-graphic);
+}
+
+.cdg-canvas:focus {
+    border-width: 0;
+}
+
+.cdg-canvas__content {
+    position: absolute;
+    left: 0;
+    top: 0;
+}
+
+.cdg-canvas__layer {
+    position: absolute;
+    left: 0;
+    top: 0;
+    right: 0;
+    bottom: 0;
+}
+
+.cdg-canvas__message {
+    position: absolute;
+    left: 0;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    align-items: center;
+    justify-content: center;
+    padding: 24px;
+}
+
+.jt-root .cdg-canvas__message-text {
+    max-width: 360px;
+    margin: 0;
+    padding: 0;
+    white-space: normal;
+    -unity-text-align: middle-center;
+    color: var(--jt-text-secondary);
+}
+
+.jt-root .cdg-canvas__message-button {
+    margin: 10px 0 0 0;
+}
+
+/* A box: an ink header band, then sections of members on a card. */
+.cdg-node {
+    position: absolute;
+    min-width: 120px;
+    max-width: 380px;
+    border-width: 1px;
+    border-color: var(--jt-card-border);
+    background-color: var(--jt-card);
+}
+
+.cdg-node--selected {
+    border-color: var(--jt-accent-graphic);
+}
+
+.cdg-node--dimmed {
+    opacity: 0.35;
+}
+
+.cdg-node__header {
+    align-items: center;
+    padding: 5px 10px 6px 10px;
+    background-color: var(--jt-header);
+}
+
+.cdg-node--selected > .cdg-node__header {
+    background-color: var(--jt-accent);
+}
+
+.jt-root .cdg-node__stereotype,
+.jt-root .cdg-node__parents {
+    margin: 0;
+    padding: 0;
+    font-size: 9px;
+    color: var(--jt-on-header);
+    opacity: 0.7;
+    white-space: nowrap;
+}
+
+.jt-root .cdg-node__title {
+    margin: 0;
+    padding: 0;
+    font-size: 12px;
+    -unity-font-style: bold;
+    color: var(--jt-on-header);
+    white-space: nowrap;
+}
+
+.jt-root .cdg-node__title--abstract {
+    -unity-font-style: bold-and-italic;
+}
+
+.cdg-node__section {
+    padding: 4px 10px;
+    border-top-width: 1px;
+    border-top-color: var(--jt-card-border);
+}
+
+.cdg-node__section--empty {
+    height: 6px;
+    padding: 0;
+}
+
+.jt-root .cdg-node__member {
+    margin: 0;
+    padding: 1px 0;
+    font-size: 11px;
+    white-space: nowrap;
+}
+
+.jt-root .cdg-node__member--abstract {
+    -unity-font-style: italic;
+}
+
+.jt-root .cdg-node__member--more {
+    color: var(--jt-text-secondary);
+}
+
+/* Link labels sit above their anchor, centred on it. */
+.jt-root .cdg-edge-label {
+    position: absolute;
+    margin: 0;
+    padding: 0 3px;
+    font-size: 9px;
+    white-space: nowrap;
+    translate: -50% -100%;
+    color: var(--jt-text-secondary);
+    background-color: var(--jt-canvas);
+}
+
+.jt-root .cdg-edge-label--many {
+    padding: 0;
+    font-size: 11px;
+    -unity-font-style: bold;
+    background-color: transparent;
+}
+
+.jt-root .cdg-edge-label--accent {
+    color: var(--jt-accent-graphic);
+}
+
+.jt-root .cdg-group-title {
+    position: absolute;
+    margin: 0;
+    padding: 0;
+    font-size: 9px;
+    -unity-font-style: bold;
+    letter-spacing: 1px;
+    color: var(--jt-text-secondary);
+}
+
+/* ---------- Skeleton tab ---------- */
+
+.cdg-skeleton {
+    max-width: 640px;
+}
