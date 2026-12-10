@@ -1,9 +1,0 @@
-fileFormatVersion: 2
-guid: 7dd3c2f620821524199152f64b2816a0
-AssetOrigin:
-  serializedVersion: 1
-  productId: 323124
-  packageName: Class Diagram Generator
-  packageVersion: 3.0.0
-  assetPath: Assets/ClassDiagramGenerator/Domain/Models/DiagramRelationModel.cs
-  uploadId: 1075156

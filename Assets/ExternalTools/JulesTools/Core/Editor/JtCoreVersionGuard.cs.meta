@@ -1,9 +1,0 @@
-fileFormatVersion: 2
-guid: c9196f02cd3649c7bc972b808ac592ee
-AssetOrigin:
-  serializedVersion: 1
-  productId: 323124
-  packageName: Class Diagram Generator
-  packageVersion: 3.0.0
-  assetPath: Assets/JulesTools/Core/Editor/JtCoreVersionGuard.cs
-  uploadId: 1075156

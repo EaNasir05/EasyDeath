@@ -1,9 +1,0 @@
-fileFormatVersion: 2
-guid: b31f3ebc0d66f8c4b9627ac3d4631363
-AssetOrigin:
-  serializedVersion: 1
-  productId: 323124
-  packageName: Class Diagram Generator
-  packageVersion: 3.0.0
-  assetPath: Assets/ClassDiagramGenerator/Tests/Editor/Fixtures/AnalyzerFixtures.cs
-  uploadId: 1075156
