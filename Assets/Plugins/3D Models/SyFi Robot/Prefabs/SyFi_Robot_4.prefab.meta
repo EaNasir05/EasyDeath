@@ -1,0 +1,15 @@
+fileFormatVersion: 2
+guid: b5abc04a2bcf9c642a4862775b83bf91
+NativeFormatImporter:
+  externalObjects: {}
+  mainObjectFileID: 100100000
+  userData: 
+  assetBundleName: 
+  assetBundleVariant: 
+AssetOrigin:
+  serializedVersion: 1
+  productId: 129301
+  packageName: Sci-Fi Multi Purpose Robot
+  packageVersion: 1.0
+  assetPath: Assets/SyFi Robot/Prefabs/SyFi_Robot_4.prefab
+  uploadId: 283999

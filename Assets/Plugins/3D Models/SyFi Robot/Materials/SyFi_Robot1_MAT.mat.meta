@@ -1,0 +1,15 @@
+fileFormatVersion: 2
+guid: c2078a7a1cf472945aa89542fcd8d3bd
+NativeFormatImporter:
+  externalObjects: {}
+  mainObjectFileID: 2100000
+  userData: 
+  assetBundleName: 
+  assetBundleVariant: 
+AssetOrigin:
+  serializedVersion: 1
+  productId: 129301
+  packageName: Sci-Fi Multi Purpose Robot
+  packageVersion: 1.0
+  assetPath: Assets/SyFi Robot/Materials/SyFi_Robot1_MAT.mat
+  uploadId: 283999
