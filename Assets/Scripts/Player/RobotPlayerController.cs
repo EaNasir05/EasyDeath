@@ -56,9 +56,12 @@ public class RobotPlayerController : MonoBehaviour
     public float PlanarSpeed => planarVelocity.magnitude;
     public event Action<RobotType> RobotTypeChanged;
     public event Action<bool> AimChanged;
+    public event Action OnPlayerDeath;
+    public event Action<Transform> OnPlayerRespawn;
 
     private CharacterController controller;
     private RobotProfile currentProfile;
+    private Transform robotTransform;
 
     private Vector2 moveInput;
     private Vector2 lookInput;
@@ -90,12 +93,22 @@ public class RobotPlayerController : MonoBehaviour
         if (meleeAnimation == null) meleeAnimation = GetComponentInChildren<MeleeAttackAnimation>();
         if (animator == null) animator = GetComponentInChildren<Animator>();
         yaw = cameraPivot != null ? cameraPivot.eulerAngles.y : transform.eulerAngles.y;
+        if (cameraPivot != null)
+        {
+            pitch = cameraPivot.localEulerAngles.x;
+            if (pitch > 180f) pitch -= 360f;
+        }
     }
 
     private void Start()
     {
         controller = GetComponentInChildren<CharacterController>();
-        if (aimCamera == null) aimCamera = Camera.main;
+
+        if (controller != null)
+            robotTransform = controller.transform;
+
+        if (aimCamera == null)
+            aimCamera = Camera.main;
     }
 
     private void OnEnable()
@@ -302,15 +315,15 @@ public class RobotPlayerController : MonoBehaviour
 
         if (hasInput)
         {
-            Vector3 forwardBefore = transform.forward;
+            Vector3 forwardBefore = robotTransform.forward;
             Quaternion target = Quaternion.LookRotation(inputDir, Vector3.up);
-            transform.rotation = Quaternion.RotateTowards(transform.rotation, target, p.vehicleTurnRate * dt);
+            robotTransform.rotation = Quaternion.RotateTowards(robotTransform.rotation, target, p.vehicleTurnRate * dt);
 
-            float turned = Vector3.Angle(forwardBefore, transform.forward);
+            float turned = Vector3.Angle(forwardBefore, robotTransform.forward);
             planarVelocity *= Mathf.Clamp01(1f - p.vehicleTurnSpeedLoss * turned);
         }
 
-        Vector3 forward = transform.forward;
+        Vector3 forward = robotTransform.forward;
         float forwardSpeed = Vector3.Dot(planarVelocity, forward);
         Vector3 lateral = planarVelocity - forward * forwardSpeed;
 
@@ -344,21 +357,32 @@ public class RobotPlayerController : MonoBehaviour
     private void HandleRotation()
     {
         if (currentProfile.attackKind == AttackKind.Ram) return;
+        if (robotTransform == null) return;
 
         Quaternion target = Quaternion.Euler(0f, yaw, 0f);
-        transform.rotation = Quaternion.RotateTowards(transform.rotation, target, rotationSpeed * Time.deltaTime);
+
+        robotTransform.rotation = Quaternion.RotateTowards(
+            robotTransform.rotation,
+            target,
+            rotationSpeed * Time.deltaTime
+        );
     }
 
     private void HandleLook()
     {
         if (cameraPivot == null) return;
 
-        float sensitivity = usingGamepad ? lookSensitivityGamepad * Time.deltaTime : lookSensitivityMouse;
-        if (isAiming) sensitivity *= aimLookSensitivityMultiplier;
+        float sensitivity = usingGamepad
+            ? lookSensitivityGamepad * Time.deltaTime
+            : lookSensitivityMouse;
+
+        if (isAiming)
+            sensitivity *= aimLookSensitivityMultiplier;
+
         yaw += lookInput.x * sensitivity;
         pitch = Mathf.Clamp(pitch - lookInput.y * sensitivity, minPitch, maxPitch);
 
-        cameraPivot.rotation = Quaternion.Euler(pitch, yaw, 0f);
+        cameraPivot.localRotation = Quaternion.Euler(pitch, 0f, 0f);
     }
 
     #endregion

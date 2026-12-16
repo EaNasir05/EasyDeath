@@ -1,9 +1,9 @@
+
 using System;
 using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.AI;
-using UnityEngine.Serialization;
 using Random = UnityEngine.Random;
 
 [RequireComponent(typeof(NavMeshAgent))]
@@ -11,10 +11,8 @@ public abstract class EnemyRobotController : MonoBehaviour, IDamageable
 {
     protected enum JumpKind { Side, Back }
 
-    private enum State { Start, Chase, Attack, Jump, Fallback }
-
     [Serializable]
-    private struct JumpDelayOption
+    protected struct JumpDelayOption
     {
         public float weight;
         public Vector2 delayRange;
@@ -22,342 +20,465 @@ public abstract class EnemyRobotController : MonoBehaviour, IDamageable
 
     [Header("References")]
     [SerializeField] protected RobotPlayerController player;
+    protected Transform PlayerTarget { get; private set; }
     [SerializeField] private RobotsList robotsList;
-    [SerializeField] private MeleeHitbox meleeHitbox;
-    [SerializeField] private MeleeAttackAnimation meleeAnimation;
-
-    [Header("Start")]
-    [SerializeField] private float startDelay = 1f;
+    [SerializeField] protected MeleeHitbox meleeHitbox;
+    [SerializeField] protected MeleeAttackAnimation meleeAnimation;
+    [SerializeField] private Animator animator;
+    private static readonly int SpeedHash = Animator.StringToHash("Speed");
+    private static readonly int JumpHash = Animator.StringToHash("Jump");
 
     [Header("Movement")]
     [SerializeField] private float speedScale = 1f;
-    [SerializeField] private float rotationSpeed = 720f;
-    [SerializeField] private float repathInterval = 0.25f;
+    [SerializeField] protected float rotationSpeed = 720f;
+    [SerializeField] private float repathInterval = 0.2f;
     [SerializeField, Range(0.3f, 1f)] private float approachRadiusFactor = 0.8f;
     [SerializeField] private int slotSamples = 12;
     [SerializeField] private float slotSpacing = 1f;
     [SerializeField] private float navSampleDistance = 1f;
-    [SerializeField] private float gravity = -20f;
+    private float movementSpeed;
 
-    [Header("Jump")]
-    [SerializeField] private float jumpCooldown = 3f;
-    [SerializeField] private float failedJumpRetryDelay = 0.5f;
-    [SerializeField] private float jumpHeight = 1.2f;
-    [FormerlySerializedAs("jumpDelays")]
-    [SerializeField] private JumpDelayOption[] sideJumpDelays = DefaultJumpDelays();
-    [SerializeField] private JumpDelayOption[] backJumpDelays = DefaultJumpDelays();
+    protected NavMeshAgent Agent { get; private set; }
+    protected RobotProfile Profile { get; private set; }
 
     public Vector3 ClaimedPoint { get; private set; }
     public float CurrentHitPoints => currentHitPoints;
 
     protected abstract RobotType EnemyType { get; }
-    protected abstract bool TryGetRequiredJump(out JumpKind jump);
 
-    private static readonly List<EnemyRobotController> ActiveEnemies = new List<EnemyRobotController>();
+    private static readonly List<EnemyRobotController> ActiveEnemies = new();
 
-    private NavMeshAgent agent;
-    private RobotProfile profile;
-    private State state;
-    private float stateStartTime;
-    private float lastAttackEndTime = float.NegativeInfinity;
-    private float lastJumpTime = float.NegativeInfinity;
-    private float nextRepathTime;
     private float currentHitPoints;
+    private float nextRepathTime = float.NegativeInfinity;
+    private bool meleeAttackActive;
 
-    private static JumpDelayOption[] DefaultJumpDelays()
+    protected virtual void Awake()
     {
-        return new[]
+        Agent = GetComponent<NavMeshAgent>();
+        Agent.updateRotation = false;
+
+        if (player == null)
+            player = FindFirstObjectByType<RobotPlayerController>();
+        
+        if (player != null)
+            PlayerTarget = player.transform.GetComponentInChildren<CharacterController>().transform;
+
+        if (meleeHitbox == null)
+            meleeHitbox = GetComponentInChildren<MeleeHitbox>();
+
+        if (meleeAnimation == null)
+            meleeAnimation = GetComponentInChildren<MeleeAttackAnimation>();
+        
+        if (animator == null)
+            animator = GetComponentInChildren<Animator>();
+
+        Profile = robotsList != null ? robotsList.GetProfile(EnemyType) : null;
+
+        if (Profile == null)
         {
-            new JumpDelayOption { weight = 30f, delayRange = new Vector2(0f, 0.15f) },
-            new JumpDelayOption { weight = 40f, delayRange = new Vector2(0.3f, 0.5f) },
-            new JumpDelayOption { weight = 30f, delayRange = new Vector2(0.65f, 0.85f) }
-        };
-    }
-
-    private void Awake()
-    {
-        agent = GetComponent<NavMeshAgent>();
-        agent.updateRotation = false;
-
-        if (player == null) player = FindFirstObjectByType<RobotPlayerController>();
-        if (meleeHitbox == null) meleeHitbox = GetComponentInChildren<MeleeHitbox>();
-        if (meleeAnimation == null) meleeAnimation = GetComponentInChildren<MeleeAttackAnimation>();
-
-        profile = robotsList != null ? robotsList.GetProfile(EnemyType) : null;
-        if (profile == null || meleeHitbox == null || meleeAnimation == null)
-        {
-            Debug.LogError($"[{GetType().Name}] Servono RobotsList con il profilo {EnemyType}, MeleeHitbox e MeleeAttackAnimation.", this);
+            Debug.LogError($"[{GetType().Name}] Profilo {EnemyType} non trovato in RobotsList.", this);
             enabled = false;
             return;
         }
 
-        agent.speed = profile.moveSpeed * speedScale;
-        currentHitPoints = profile.maxHitPoints;
+        movementSpeed = Profile.moveSpeed * speedScale;
+        Agent.speed = movementSpeed;
+        currentHitPoints = Profile.maxHitPoints;
         ClaimedPoint = transform.position;
     }
 
-    private void OnEnable()
+    protected virtual void OnEnable()
     {
-        ActiveEnemies.Add(this);
-        state = State.Start;
-        stateStartTime = Time.time;
+        if (!ActiveEnemies.Contains(this))
+            ActiveEnemies.Add(this);
 
-        meleeAnimation.HitboxEnabled += HandleHitboxEnabled;
-        meleeAnimation.HitboxDisabled += HandleHitboxDisabled;
-        meleeAnimation.Aborted += HandleAttackAborted;
+        if (meleeAnimation != null)
+        {
+            meleeAnimation.HitboxEnabled += HandleHitboxEnabled;
+            meleeAnimation.HitboxDisabled += HandleHitboxDisabled;
+            meleeAnimation.Aborted += HandleAttackAborted;
+        }
     }
 
-    private void OnDisable()
+    protected virtual void OnDisable()
     {
         ActiveEnemies.Remove(this);
 
-        if (meleeAnimation == null) return;
-        meleeAnimation.HitboxEnabled -= HandleHitboxEnabled;
-        meleeAnimation.HitboxDisabled -= HandleHitboxDisabled;
-        meleeAnimation.Aborted -= HandleAttackAborted;
+        if (meleeAnimation != null)
+        {
+            meleeAnimation.HitboxEnabled -= HandleHitboxEnabled;
+            meleeAnimation.HitboxDisabled -= HandleHitboxDisabled;
+            meleeAnimation.Aborted -= HandleAttackAborted;
+        }
+
+        if (meleeHitbox != null)
+            meleeHitbox.Deactivate();
+
+        meleeAttackActive = false;
     }
 
-    private void Update()
+    protected virtual void Update()
+    {
+        if (player != null)
+            FacePlayer();
+
+        UpdateMovementAnimation();
+    }
+
+    private void UpdateMovementAnimation()
+    {
+        if (animator == null) return;
+
+        float speed = 0f;
+
+        if (Agent != null &&
+            Agent.enabled &&
+            Agent.isOnNavMesh &&
+            movementSpeed > 0.01f)
+        {
+            speed = Mathf.Clamp01(Agent.velocity.magnitude / movementSpeed);
+        }
+
+        animator.SetFloat(SpeedHash, speed);
+    }
+
+    protected void UpdatePlayerTarget(Transform newTarget)
+    {
+        PlayerTarget = newTarget;
+    }
+
+    protected void FacePlayer()
     {
         if (player == null) return;
 
-        FacePlayer();
+        Vector3 direction = PlayerTarget.position - transform.position;
+        direction.y = 0f;
 
-        switch (state)
-        {
-            case State.Start: UpdateStart(); break;
-            case State.Chase: UpdateChase(); break;
-        }
-    }
+        if (direction.sqrMagnitude < 0.0001f) return;
 
-    #region Start
-
-    private void UpdateStart()
-    {
-        if (Time.time - stateStartTime >= startDelay) state = State.Chase;
-    }
-
-    #endregion
-    #region Chase
-
-    private void UpdateChase()
-    {
-        if (TryGetRequiredJump(out JumpKind jump) && Time.time - lastJumpTime >= jumpCooldown)
-        {
-            EnterJump(jump);
-            return;
-        }
-
-        if (IsPlayerInAttackRange())
-        {
-            StopMoving();
-            if (Time.time - lastAttackEndTime >= profile.recoveryTime) StartAttack();
-            return;
-        }
-
-        MoveToFreePoint();
+        transform.rotation = Quaternion.RotateTowards(
+            transform.rotation,
+            Quaternion.LookRotation(direction),
+            rotationSpeed * Time.deltaTime
+        );
     }
 
     protected bool IsInsidePlayerAttackRange()
     {
-        Vector3 toEnemy = transform.position - player.transform.position;
-        toEnemy.y = 0f;
-        return toEnemy.magnitude <= player.CurrentProfile.attackRange;
+        if (player == null || player.CurrentProfile == null) return false;
+
+        Vector3 direction = transform.position - PlayerTarget.position;
+        direction.y = 0f;
+
+        return direction.sqrMagnitude <=
+               player.CurrentProfile.attackRange * player.CurrentProfile.attackRange;
     }
 
-    private bool IsPlayerInAttackRange()
+    protected bool IsPlayerInEnemyAttackRange()
     {
-        Vector3 toPlayer = player.transform.position - transform.position;
-        toPlayer.y = 0f;
-        return toPlayer.magnitude <= profile.attackRange;
+        if (player == null || Profile == null) return false;
+
+        Vector3 direction = PlayerTarget.position - transform.position;
+        direction.y = 0f;
+
+        return direction.sqrMagnitude <= Profile.attackRange * Profile.attackRange;
     }
 
-    private void MoveToFreePoint()
+    protected void MoveToFreePoint()
     {
+        if (Agent == null || !Agent.enabled || !Agent.isOnNavMesh)
+            return;
+
+        Agent.isStopped = false;
+
+        Vector3 target = PlayerTarget.position;
+        target.y = transform.position.y;
+
+        bool destinationSet = Agent.SetDestination(target);
+    }
+    
+    /*protected void MoveToFreePoint()
+    {
+        if (player == null || Profile == null || Agent == null) return;
+        if (!Agent.isActiveAndEnabled || !Agent.isOnNavMesh) return;
         if (Time.time < nextRepathTime) return;
+
         nextRepathTime = Time.time + repathInterval;
 
-        Vector3 center = player.transform.position;
-        float radius = profile.attackRange * approachRadiusFactor;
+        Vector3 center = PlayerTarget.position;
+        float radius = Profile.attackRange * approachRadiusFactor;
 
-        Vector3 best = center;
+        Vector3 best = default;
         float bestDistance = float.MaxValue;
+        bool foundPoint = false;
 
-        for (int i = 0; i < slotSamples; i++)
+        for (int pass = 0; pass < 2 && !foundPoint; pass++)
         {
-            float angle = i * Mathf.PI * 2f / slotSamples;
-            Vector3 candidate = center + new Vector3(Mathf.Cos(angle), 0f, Mathf.Sin(angle)) * radius;
+            bestDistance = float.MaxValue;
 
-            if (!NavMesh.SamplePosition(candidate, out NavMeshHit hit, navSampleDistance, NavMesh.AllAreas)) continue;
-            if (IsClaimedByOthers(hit.position)) continue;
-
-            float distance = (hit.position - transform.position).sqrMagnitude;
-            if (distance < bestDistance)
+            for (int i = 0; i < slotSamples; i++)
             {
-                best = hit.position;
-                bestDistance = distance;
+                float angle = i * Mathf.PI * 2f / Mathf.Max(1, slotSamples);
+
+                Vector3 candidate = center +
+                    new Vector3(Mathf.Cos(angle), 0f, Mathf.Sin(angle)) * radius;
+
+                if (!NavMesh.SamplePosition(
+                        candidate,
+                        out NavMeshHit hit,
+                        navSampleDistance,
+                        NavMesh.AllAreas))
+                    continue;
+
+                if (pass == 0 && IsClaimedByOthers(hit.position))
+                    continue;
+
+                if (NavMesh.Raycast(
+                        transform.position,
+                        hit.position,
+                        out _,
+                        NavMesh.AllAreas))
+                    continue;
+
+                float distance = (hit.position - transform.position).sqrMagnitude;
+
+                if (distance < bestDistance)
+                {
+                    best = hit.position;
+                    bestDistance = distance;
+                    foundPoint = true;
+                }
             }
         }
 
+        if (!foundPoint)
+        {
+            StopMoving();
+            return;
+        }
+
         ClaimedPoint = best;
+        Agent.isStopped = false;
 
-        if (agent.isActiveAndEnabled && agent.isOnNavMesh)
-        {
-            agent.isStopped = false;
-            agent.SetDestination(best);
-        }
-    }
+        Agent.SetDestination(best);
+    }*/
 
-    private bool IsClaimedByOthers(Vector3 point)
+
+    protected void StopMoving()
     {
-        foreach (EnemyRobotController other in ActiveEnemies)
-        {
-            if (other == this) continue;
-            if ((other.ClaimedPoint - point).sqrMagnitude < slotSpacing * slotSpacing) return true;
-        }
-        return false;
-    }
+        if (Agent != null && Agent.isActiveAndEnabled && Agent.isOnNavMesh)
+            Agent.isStopped = true;
 
-    private void StopMoving()
-    {
-        if (agent.isActiveAndEnabled && agent.isOnNavMesh) agent.isStopped = true;
         ClaimedPoint = transform.position;
     }
 
-    private void FacePlayer()
+    protected bool BeginMeleeAttack()
     {
-        Vector3 direction = player.transform.position - transform.position;
-        direction.y = 0f;
-        if (direction.sqrMagnitude < 0.0001f) return;
+        if (meleeHitbox == null || meleeAnimation == null || meleeAttackActive)
+            return false;
 
-        transform.rotation = Quaternion.RotateTowards(transform.rotation, Quaternion.LookRotation(direction), rotationSpeed * Time.deltaTime);
-    }
+        meleeAttackActive = true;
 
-    #endregion
-    #region Attack
+        meleeHitbox.Configure(
+            gameObject,
+            Profile.damage,
+            Profile.knockbackDistance,
+            Profile.attackKind == AttackKind.MeleeArea
+        );
 
-    private void StartAttack()
-    {
-        state = State.Attack;
-        meleeHitbox.Configure(gameObject, profile.damage, profile.knockbackDistance, profile.attackKind == AttackKind.MeleeArea);
         meleeAnimation.PlayAttack();
+        return true;
     }
+
+    protected event Action MeleeAttackFinished;
 
     private void HandleHitboxEnabled()
     {
-        if (state != State.Attack) return;
+        if (!meleeAttackActive || meleeHitbox == null) return;
+
         meleeHitbox.Activate();
     }
 
     private void HandleHitboxDisabled()
     {
-        if (state != State.Attack) return;
-        FinishAttack();
+        if (!meleeAttackActive) return;
+
+        FinishMeleeAttack();
     }
 
     private void HandleAttackAborted()
     {
-        if (state != State.Attack) return;
-        FinishAttack();
+        if (!meleeAttackActive) return;
+
+        FinishMeleeAttack();
     }
 
-    private void FinishAttack()
+    private void FinishMeleeAttack()
     {
-        meleeHitbox.Deactivate();
-        lastAttackEndTime = Time.time;
-        state = State.Chase;
+        meleeAttackActive = false;
+
+        if (meleeHitbox != null)
+            meleeHitbox.Deactivate();
+
+        MeleeAttackFinished?.Invoke();
     }
 
-    #endregion
-    #region Jump
-
-    private void EnterJump(JumpKind kind)
+    protected void StartJump(
+        JumpKind kind,
+        JumpDelayOption[] delays,
+        float jumpHeight,
+        float gravity,
+        float sampleDistance,
+        Action<bool> onCompleted)
     {
-        state = State.Jump;
-        StopMoving();
-        StartCoroutine(JumpRoutine(kind));
+        StartCoroutine(JumpRoutine(
+            kind,
+            delays,
+            jumpHeight,
+            gravity,
+            sampleDistance,
+            onCompleted
+        ));
     }
 
-    private IEnumerator JumpRoutine(JumpKind kind)
+    private IEnumerator JumpRoutine(
+        JumpKind kind,
+        JumpDelayOption[] delays,
+        float jumpHeight,
+        float gravity,
+        float sampleDistance,
+        Action<bool> onCompleted)
     {
-        yield return new WaitForSeconds(PickJumpDelay(kind == JumpKind.Back ? backJumpDelays : sideJumpDelays));
+        yield return new WaitForSeconds(PickJumpDelay(delays));
 
-        float duration = JumpDuration();
-        float nominalDistance = JumpTraveled(duration);
-        if (!TryFindJumpTarget(kind, nominalDistance, out Vector3 target))
+        if (player == null || Agent == null)
         {
-            lastJumpTime = Time.time - jumpCooldown + failedJumpRetryDelay;
-            state = State.Chase;
+            onCompleted?.Invoke(false);
+            yield break;
+        }
+
+        float duration = 2f * Mathf.Sqrt(
+            2f * jumpHeight / Mathf.Max(0.01f, Mathf.Abs(gravity))
+        );
+
+        float nominalDistance = JumpTraveled(duration);
+
+        if (!TryFindJumpTarget(kind, nominalDistance, sampleDistance, out Vector3 target))
+        {
+            onCompleted?.Invoke(false);
             yield break;
         }
 
         Vector3 start = transform.position;
         ClaimedPoint = target;
-        agent.enabled = false;
+
+        if (animator != null)
+        {
+            animator.SetTrigger(JumpHash);
+            //animator.ResetTrigger(JumpHash);
+        }
+
+        Agent.enabled = false;
 
         for (float t = 0f; t < duration; t += Time.deltaTime)
         {
-            float u = t / duration;
-            float progress = nominalDistance > 0.0001f ? Mathf.Clamp01(JumpTraveled(t) / nominalDistance) : u;
+            float u = Mathf.Clamp01(t / duration);
+
+            float progress = nominalDistance > 0.0001f
+                ? Mathf.Clamp01(JumpTraveled(t) / nominalDistance)
+                : u;
+
             Vector3 position = Vector3.Lerp(start, target, progress);
             position.y += 4f * jumpHeight * u * (1f - u);
+
             transform.position = position;
             yield return null;
         }
 
         transform.position = target;
-        agent.enabled = true;
-        agent.Warp(target);
 
-        lastJumpTime = Time.time;
-        state = State.Chase;
+        Agent.enabled = true;
+
+        if (Agent.isOnNavMesh)
+            Agent.Warp(target);
+
+        ClaimedPoint = target;
+        onCompleted?.Invoke(true);
     }
 
-    private float JumpDuration()
+    private float JumpTraveled(float time)
     {
-        return 2f * Mathf.Sqrt(2f * jumpHeight / Mathf.Max(0.01f, Mathf.Abs(gravity)));
-    }
+        float baseSpeed = movementSpeed;
+        float launchDuration = Mathf.Max(0.01f, Profile.jumpLaunchDuration);
+        float launchTime = Mathf.Min(time, launchDuration);
 
-    private float JumpTraveled(float t)
-    {
-        float baseSpeed = profile.moveSpeed * speedScale;
-        float launchDuration = Mathf.Max(0.01f, profile.jumpLaunchDuration);
-        float launchTime = Mathf.Min(t, launchDuration);
-        float launchPart = launchTime - launchTime * launchTime / (2f * launchDuration);
-        float extra = profile.jumpLaunchMultiplier - profile.jumpMoveMultiplier;
+        float launchPart = launchTime -
+            launchTime * launchTime / (2f * launchDuration);
 
-        return baseSpeed * (profile.jumpMoveMultiplier * t + extra * launchPart);
+        float extra = Profile.jumpLaunchMultiplier -
+                      Profile.jumpMoveMultiplier;
+
+        return baseSpeed *
+               (Profile.jumpMoveMultiplier * time + extra * launchPart);
     }
 
     private float PickJumpDelay(JumpDelayOption[] options)
     {
+        if (options == null || options.Length == 0)
+            return 0f;
+
         float total = 0f;
-        foreach (JumpDelayOption option in options) total += option.weight;
+
+        foreach (JumpDelayOption option in options)
+            total += Mathf.Max(0f, option.weight);
+
+        if (total <= 0f)
+            return 0f;
 
         float roll = Random.value * total;
+
         foreach (JumpDelayOption option in options)
         {
-            if (roll <= option.weight) return Random.Range(option.delayRange.x, option.delayRange.y);
-            roll -= option.weight;
+            float weight = Mathf.Max(0f, option.weight);
+
+            if (roll <= weight)
+                return Random.Range(option.delayRange.x, option.delayRange.y);
+
+            roll -= weight;
         }
 
         return 0f;
     }
 
-    // Salto indietro: lontano dal PG se c'è spazio, altrimenti laterale. Salto laterale: da un lato o dall'altro.
-    private bool TryFindJumpTarget(JumpKind kind, float distance, out Vector3 target)
+    private bool TryFindJumpTarget(
+        JumpKind kind,
+        float distance,
+        float sampleDistance,
+        out Vector3 target)
     {
-        Vector3 toPlayer = player.transform.position - transform.position;
+        Vector3 toPlayer = PlayerTarget.position - transform.position;
         toPlayer.y = 0f;
-        Vector3 forward = toPlayer.sqrMagnitude > 0.0001f ? toPlayer.normalized : transform.forward;
+
+        Vector3 forward = toPlayer.sqrMagnitude > 0.0001f
+            ? toPlayer.normalized
+            : transform.forward;
+
         Vector3 lateral = Vector3.Cross(Vector3.up, forward);
 
-        if (kind == JumpKind.Back && TrySampleJumpPoint(transform.position - forward * distance, out target)) return true;
+        if (kind == JumpKind.Back &&
+            TrySampleJumpPoint(transform.position - forward * distance,
+                sampleDistance, out target))
+            return true;
 
         float side = Random.value < 0.5f ? 1f : -1f;
+
         for (int i = 0; i < 2; i++)
         {
-            if (TrySampleJumpPoint(transform.position + lateral * side * distance, out target)) return true;
+            Vector3 candidate = transform.position + lateral * side * distance;
+
+            if (TrySampleJumpPoint(candidate, sampleDistance, out target))
+                return true;
+
             side = -side;
         }
 
@@ -365,10 +486,15 @@ public abstract class EnemyRobotController : MonoBehaviour, IDamageable
         return false;
     }
 
-    private bool TrySampleJumpPoint(Vector3 candidate, out Vector3 target)
+    private bool TrySampleJumpPoint(
+        Vector3 candidate,
+        float sampleDistance,
+        out Vector3 target)
     {
-        if (NavMesh.SamplePosition(candidate, out NavMeshHit hit, navSampleDistance, NavMesh.AllAreas) &&
-            !NavMesh.Raycast(transform.position, hit.position, out _, NavMesh.AllAreas) &&
+        if (NavMesh.SamplePosition(candidate, out NavMeshHit hit,
+                sampleDistance, NavMesh.AllAreas) &&
+            !NavMesh.Raycast(transform.position, hit.position,
+                out _, NavMesh.AllAreas) &&
             !IsClaimedByOthers(hit.position))
         {
             target = hit.position;
@@ -379,14 +505,52 @@ public abstract class EnemyRobotController : MonoBehaviour, IDamageable
         return false;
     }
 
-    #endregion
-    #region Damage
-
-    public void TakeDamage(float amount, Vector3 knockbackDirection, float knockbackDistance, GameObject source)
+    private bool IsClaimedByOthers(Vector3 point)
     {
-        currentHitPoints -= amount;
-        if (currentHitPoints <= 0f) Destroy(gameObject);
+        foreach (EnemyRobotController other in ActiveEnemies)
+        {
+            if (other == this) continue;
+
+            if ((other.ClaimedPoint - point).sqrMagnitude <
+                slotSpacing * slotSpacing)
+                return true;
+        }
+
+        return false;
     }
 
-    #endregion
+    public void TakeDamage(
+        float amount,
+        Vector3 knockbackDirection,
+        float knockbackDistance,
+        GameObject source)
+    {
+        currentHitPoints -= amount;
+
+        if (currentHitPoints <= 0f)
+            animator.SetTrigger("Dead");
+        //Destroy(gameObject);
+    }
+
+    protected static JumpDelayOption[] DefaultJumpDelays()
+    {
+        return new[]
+        {
+            new JumpDelayOption
+            {
+                weight = 30f,
+                delayRange = new Vector2(0f, 0.15f)
+            },
+            new JumpDelayOption
+            {
+                weight = 40f,
+                delayRange = new Vector2(0.3f, 0.5f)
+            },
+            new JumpDelayOption
+            {
+                weight = 30f,
+                delayRange = new Vector2(0.65f, 0.85f)
+            }
+        };
+    }
 }

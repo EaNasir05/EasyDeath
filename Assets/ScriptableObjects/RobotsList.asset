@@ -65,7 +65,7 @@ MonoBehaviour:
     flyMaxHeight: 0
     flyClimbSpeed: 0
     attackKind: 2
-    attackRange: 1.5
+    attackRange: 2
     windupTime: 0.25
     recoveryTime: 1
     windupMoveMultiplier: 0.25

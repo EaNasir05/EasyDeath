@@ -421,22 +421,23 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: deeb778bdfe9cd34192670d06abcb99a, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::GuerrieroEnemyController
-  player: {fileID: 0}
+  player: {fileID: 57993831}
   robotsList: {fileID: 11400000, guid: 5627ded74bb4beb49a69bbe78364dd43, type: 2}
-  meleeHitbox: {fileID: 0}
-  meleeAnimation: {fileID: 0}
-  startDelay: 1
+  meleeHitbox: {fileID: 742347433}
+  meleeAnimation: {fileID: 2114564410}
   speedScale: 1
-  rotationSpeed: 360
+  rotationSpeed: 720
   repathInterval: 0.25
   approachRadiusFactor: 0.8
   slotSamples: 12
   slotSpacing: 1
   navSampleDistance: 1
-  gravity: -20
+  startDelay: 1
   jumpCooldown: 3
   failedJumpRetryDelay: 0.5
   jumpHeight: 1.2
+  gravity: -20
+  jumpNavSampleDistance: 1
   sideJumpDelays:
   - weight: 30
     delayRange: {x: 0, y: 0.15}
@@ -2430,7 +2431,6 @@ MonoBehaviour:
   robotsList: {fileID: 11400000, guid: 5627ded74bb4beb49a69bbe78364dd43, type: 2}
   meleeHitbox: {fileID: 0}
   meleeAnimation: {fileID: 0}
-  startDelay: 1
   speedScale: 1
   rotationSpeed: 720
   repathInterval: 0.25
@@ -2438,10 +2438,13 @@ MonoBehaviour:
   slotSamples: 12
   slotSpacing: 1
   navSampleDistance: 1
-  gravity: -20
+  startDelay: 1
+  playerFacingTolerance: 45
   jumpCooldown: 3
   failedJumpRetryDelay: 0.5
   jumpHeight: 1.2
+  gravity: -20
+  jumpNavSampleDistance: 1
   sideJumpDelays:
   - weight: 30
     delayRange: {x: 0, y: 0.15}
@@ -2449,14 +2452,6 @@ MonoBehaviour:
     delayRange: {x: 0.3, y: 0.5}
   - weight: 30
     delayRange: {x: 0.65, y: 0.85}
-  backJumpDelays:
-  - weight: 30
-    delayRange: {x: 0, y: 0.15}
-  - weight: 40
-    delayRange: {x: 0.3, y: 0.5}
-  - weight: 30
-    delayRange: {x: 0.65, y: 0.85}
-  playerFacingTolerance: 45
 --- !u!195 &1326628773
 NavMeshAgent:
   m_ObjectHideFlags: 0
