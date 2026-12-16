@@ -1,0 +1,120 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: d024de993a76e57438bd674d89776f70, type: 3}
+  m_Name: RobotsList
+  m_EditorClassIdentifier: Assembly-CSharp::RobotsList
+  robots:
+  - type: 0
+    prefab: {fileID: 0}
+    maxHitPoints: 100
+    moveSpeed: 7.5
+    damage: 50
+    knockbackDistance: 0
+    canJump: 1
+    canAim: 0
+    canFly: 0
+    jumpLaunchMultiplier: 3
+    jumpLaunchDuration: 0.2
+    jumpMoveMultiplier: 0.5
+    flyHeight: 0
+    flyMinHeight: 0
+    flyMaxHeight: 0
+    flyClimbSpeed: 0
+    attackKind: 1
+    attackRange: 1
+    windupTime: 0.1
+    recoveryTime: 0.35
+    windupMoveMultiplier: 0.5
+    burstDuration: 0
+    fireRate: 0
+    spreadAngle: 0
+    activeMoveMultiplier: 0
+    projectilePrefab: {fileID: 0}
+    projectileSpeed: 0
+    vehicleMinSpeed: 0
+    vehicleAcceleration: 0
+    vehicleDeceleration: 0
+    vehicleTurnRate: 0
+    vehicleLateralGrip: 0
+    vehicleTurnSpeedLoss: 0
+    ramHitInterval: 0
+    ramMinSpeedRatio: 0
+  - type: 2
+    prefab: {fileID: 0}
+    maxHitPoints: 200
+    moveSpeed: 6
+    damage: 50
+    knockbackDistance: 0
+    canJump: 1
+    canAim: 0
+    canFly: 0
+    jumpLaunchMultiplier: 2.5
+    jumpLaunchDuration: 0.25
+    jumpMoveMultiplier: 0.5
+    flyHeight: 0
+    flyMinHeight: 0
+    flyMaxHeight: 0
+    flyClimbSpeed: 0
+    attackKind: 2
+    attackRange: 1.5
+    windupTime: 0.25
+    recoveryTime: 1
+    windupMoveMultiplier: 0.25
+    burstDuration: 0
+    fireRate: 0
+    spreadAngle: 0
+    activeMoveMultiplier: 0
+    projectilePrefab: {fileID: 0}
+    projectileSpeed: 0
+    vehicleMinSpeed: 0
+    vehicleAcceleration: 0
+    vehicleDeceleration: 0
+    vehicleTurnRate: 0
+    vehicleLateralGrip: 0
+    vehicleTurnSpeedLoss: 0
+    ramHitInterval: 0
+    ramMinSpeedRatio: 0
+  - type: 1
+    prefab: {fileID: 0}
+    maxHitPoints: 120
+    moveSpeed: 6
+    damage: 80
+    knockbackDistance: 0
+    canJump: 0
+    canAim: 1
+    canFly: 0
+    jumpLaunchMultiplier: 0
+    jumpLaunchDuration: 0
+    jumpMoveMultiplier: 0
+    flyHeight: 0
+    flyMinHeight: 0
+    flyMaxHeight: 0
+    flyClimbSpeed: 0
+    attackKind: 3
+    attackRange: 60
+    windupTime: 2
+    recoveryTime: 3
+    windupMoveMultiplier: 0.5
+    burstDuration: 0
+    fireRate: 0
+    spreadAngle: 0
+    activeMoveMultiplier: 0
+    projectilePrefab: {fileID: 0}
+    projectileSpeed: 0
+    vehicleMinSpeed: 0
+    vehicleAcceleration: 0
+    vehicleDeceleration: 0
+    vehicleTurnRate: 0
+    vehicleLateralGrip: 0
+    vehicleTurnSpeedLoss: 0
+    ramHitInterval: 0
+    ramMinSpeedRatio: 0

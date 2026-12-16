@@ -15,7 +15,7 @@ EditorBuildSettings:
     path: Assets/Scenes/Tutorial.unity
     guid: 960c2e04bb0a0a54bb22a8bd51518781
   - enabled: 1
-    path: Assets/Scenes/Arena.unity
+    path: Assets/Scenes/Arena/Arena1.unity
     guid: 5d9e960edcbf56d4b8a98cbfea8b9142
   - enabled: 1
     path: Assets/Scenes/Ending.unity

@@ -3,7 +3,6 @@ using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.InputSystem;
-using NaughtyAttributes;
 using Random = UnityEngine.Random;
 
 public enum AttackState { Ready, Windup, Active, Recovery }
@@ -15,38 +14,38 @@ public interface IDamageable
 
 public class RobotPlayerController : MonoBehaviour
 {
-    [Header("Riferimenti")]
+    [Header("References")]
     [SerializeField] private InputHandler inputHandler;
     [SerializeField] private PlayerInput playerInput;
     [SerializeField] private Transform cameraPivot;
     private Camera aimCamera;
     [SerializeField] private Transform muzzle;
+    [SerializeField] private MeleeHitbox meleeHitbox;
+    [SerializeField] private MeleeAttackAnimation meleeAnimation;
+    [SerializeField] private Animator animator;
+    private readonly int SpeedHash = Animator.StringToHash("Speed");
 
     [Header("Robot")]
     [SerializeField] private RobotType currentRobotType = RobotType.Picchiatore;
-    [SerializeField] private List<RobotProfile> profiles;
+    [SerializeField] private RobotsList robotsList;
+    private List<RobotProfile> profiles;
 
-    [Header("Movimento")]
+    [Header("Movement")]
     [SerializeField] private float speedScale = 1f;
     [SerializeField] private float gravity = -20f;
-    [EnableIf("IsJumpType")]
     [SerializeField] private float jumpHeight = 1.2f;
     [SerializeField] private float rotationSpeed = 1080f;
-    [EnableIf("currentRobotType", RobotType.Volante)]
     [SerializeField] private LayerMask groundMask = ~0;
-    [EnableIf("currentRobotType", RobotType.Volante)]
     [SerializeField] private float flyVerticalSpeed = 4f;
 
-    [Header("Visuale")]
+    [Header("Camera")]
     [SerializeField] private float lookSensitivityMouse = 0.12f;
     [SerializeField] private float lookSensitivityGamepad = 180f;
     [SerializeField] private float minPitch = -30f;
     [SerializeField] private float maxPitch = 60f;
-    [EnableIf("currentRobotType", RobotType.Fuciliere)]
     [SerializeField, Range(0.1f, 1f)] private float aimLookSensitivityMultiplier = 0.6f;
 
-    [Header("Combattimento")]
-    [Tooltip("Layer di nemici e ambiente. Escludi il layer del giocatore.")]
+    [Header("Combat")]
     [SerializeField] private LayerMask hitMask = ~0;
     [SerializeField] private float attackOriginHeight = 1f;
 
@@ -60,7 +59,6 @@ public class RobotPlayerController : MonoBehaviour
 
     private CharacterController controller;
     private RobotProfile currentProfile;
-    private readonly Dictionary<RobotType, RobotProfile> profileLookup = new Dictionary<RobotType, RobotProfile>();
 
     private Vector2 moveInput;
     private Vector2 lookInput;
@@ -72,25 +70,25 @@ public class RobotPlayerController : MonoBehaviour
     private bool isAiming;
     private bool jumpHeld;
     private bool crouchHeld;
+    private bool isJumping;
+    private Vector3 lastMoveDirection;
+    private Vector3 launchVelocity;
+    private float launchTimer;
     private float currentFlyHeight;
     private float lastGroundY;
 
     private AttackState attackState = AttackState.Ready;
     private Coroutine attackRoutine;
-    private readonly Collider[] overlapBuffer = new Collider[32];
-    private readonly Dictionary<IDamageable, float> meleeTargets = new Dictionary<IDamageable, float>();
     private readonly Dictionary<IDamageable, float> lastRamTime = new Dictionary<IDamageable, float>();
-
-    private bool IsRangedType() => RobotTypeGroups.IsRanged(currentRobotType);
-    private bool IsJumpType() => RobotTypeGroups.CanJump(currentRobotType);
 
     private void Awake()
     {
-        if (profiles == null || profiles.Count == 0) profiles = CreateDefaultProfiles();
-        profileLookup.Clear();
-        foreach (RobotProfile p in profiles) profileLookup[p.type] = p;
-        currentProfile = GetProfile(currentRobotType);
+        profiles = robotsList.robots;
+        currentProfile = robotsList.GetProfile(currentRobotType);
         ResetFlyState();
+        if (meleeHitbox == null) meleeHitbox = GetComponentInChildren<MeleeHitbox>();
+        if (meleeAnimation == null) meleeAnimation = GetComponentInChildren<MeleeAttackAnimation>();
+        if (animator == null) animator = GetComponentInChildren<Animator>();
         yaw = cameraPivot != null ? cameraPivot.eulerAngles.y : transform.eulerAngles.y;
     }
 
@@ -112,6 +110,13 @@ public class RobotPlayerController : MonoBehaviour
             inputHandler.OnCrouchInput += HandleCrouchInput;
         }
 
+        if (meleeAnimation != null)
+        {
+            meleeAnimation.HitboxEnabled += HandleMeleeHitboxEnabled;
+            meleeAnimation.HitboxDisabled += HandleMeleeHitboxDisabled;
+            meleeAnimation.Aborted += CancelAttack;
+        }
+
         if (playerInput != null)
         {
             playerInput.onControlsChanged += HandleControlsChanged;
@@ -131,14 +136,19 @@ public class RobotPlayerController : MonoBehaviour
             inputHandler.OnCrouchInput -= HandleCrouchInput;
         }
 
+        if (meleeAnimation != null)
+        {
+            meleeAnimation.HitboxEnabled -= HandleMeleeHitboxEnabled;
+            meleeAnimation.HitboxDisabled -= HandleMeleeHitboxDisabled;
+            meleeAnimation.Aborted -= CancelAttack;
+        }
+
         if (playerInput != null) playerInput.onControlsChanged -= HandleControlsChanged;
 
         CancelAttack();
     }
 
-    // ------------------------------------------------------------------
-    // Cambio robot (da chiamare quando il PG perde un punto vita e prende il controllo del nemico)
-    // ------------------------------------------------------------------
+    #region Change Robot
 
     public void SetRobotType(RobotType type)
     {
@@ -146,20 +156,14 @@ public class RobotPlayerController : MonoBehaviour
         ChangeAiming(false);
         planarVelocity = Vector3.zero;
         verticalVelocity = Mathf.Min(verticalVelocity, 0f);
+        isJumping = false;
+        launchTimer = 0f;
         lastRamTime.Clear();
 
         currentRobotType = type;
-        currentProfile = GetProfile(type);
+        currentProfile = robotsList.GetProfile(type);
         ResetFlyState();
         RobotTypeChanged?.Invoke(type);
-    }
-
-    private RobotProfile GetProfile(RobotType type)
-    {
-        if (profileLookup.TryGetValue(type, out RobotProfile profile)) return profile;
-
-        Debug.LogWarning($"[RobotPlayerController] Nessun profilo per {type}: nessuna meccanica implementata.", this);
-        return new RobotProfile { type = type, moveSpeed = 1f, attackKind = AttackKind.None };
     }
 
     private void ResetFlyState()
@@ -168,9 +172,8 @@ public class RobotPlayerController : MonoBehaviour
         lastGroundY = transform.position.y;
     }
 
-    // ------------------------------------------------------------------
-    // Input
-    // ------------------------------------------------------------------
+    #endregion
+    #region Input
 
     private void HandleMoveInput(Vector2 value) => moveInput = value;
     private void HandleLookInput(Vector2 value) => lookInput = value;
@@ -189,12 +192,10 @@ public class RobotPlayerController : MonoBehaviour
         usingGamepad = input.currentControlScheme != null && input.currentControlScheme.Contains("Gamepad");
     }
 
-    // Per chi non usa PlayerInput: puoi impostare lo schema da fuori.
     public void SetUsingGamepad(bool value) => usingGamepad = value;
 
-    // ------------------------------------------------------------------
-    // Update
-    // ------------------------------------------------------------------
+    #endregion
+    #region Movement
 
     private void Update()
     {
@@ -209,25 +210,34 @@ public class RobotPlayerController : MonoBehaviour
 
     private void HandleMovement()
     {
-        // Gamepad: movimento libero. Mouse e tastiera: 8 direzioni.
-        Vector2 input = usingGamepad ? moveInput : SnapToEightDirections(moveInput);
+        //Vector2 input = usingGamepad ? moveInput : SnapToEightDirections(moveInput);
+        Vector2 input = moveInput;
+        animator.SetFloat(SpeedHash, Math.Abs(input.x) + Math.Abs(input.y));
 
-        // Il movimento è relativo alla camera.
         Vector3 direction = Quaternion.Euler(0f, yaw, 0f) * new Vector3(input.x, 0f, input.y);
         direction = Vector3.ClampMagnitude(direction, 1f);
+        lastMoveDirection = direction;
 
-        // Velocità orizzontale
-        if (currentProfile.movementMode == MovementMode.Vehicle)
+        if (currentProfile.attackKind == AttackKind.Ram)
         {
             planarVelocity = UpdateVehicleVelocity(direction, currentProfile);
         }
         else
         {
             float speed = currentProfile.moveSpeed * speedScale * GetAttackMoveMultiplier();
-            planarVelocity = direction * speed;
+            if (isJumping)
+            {
+                Vector3 airVelocity = direction * speed * currentProfile.jumpMoveMultiplier;
+                launchTimer = Mathf.Max(0f, launchTimer - Time.deltaTime);
+                float launchBlend = launchTimer / Mathf.Max(0.01f, currentProfile.jumpLaunchDuration);
+                planarVelocity = Vector3.Lerp(airVelocity, launchVelocity, launchBlend);
+            }
+            else
+            {
+                planarVelocity = direction * speed;
+            }
         }
 
-        // Velocità verticale: volo oppure gravità
         if (currentProfile.canFly)
         {
             float altitudeInput = (jumpHeld ? 1f : 0f) - (crouchHeld ? 1f : 0f);
@@ -240,15 +250,22 @@ public class RobotPlayerController : MonoBehaviour
         }
         else
         {
-            if (controller.isGrounded && verticalVelocity < 0f) verticalVelocity = -2f;
+            if (controller.isGrounded && verticalVelocity < 0f)
+            {
+                verticalVelocity = -2f;
+                if (isJumping)
+                {
+                    isJumping = false;
+                    animator.ResetTrigger("Jump");
+                }
+                launchTimer = 0f;
+            }
             verticalVelocity += gravity * Time.deltaTime;
         }
 
         controller.Move((planarVelocity + Vector3.up * verticalVelocity) * Time.deltaTime);
 
-        // Se mi sono scontrato con qualcosa la velocità reale è minore di quella desiderata:
-        // il carro non deve "accumulare" velocità contro un muro.
-        if (currentProfile.movementMode == MovementMode.Vehicle)
+        if (currentProfile.attackKind == AttackKind.Ram)
         {
             Vector3 actual = controller.velocity;
             actual.y = 0f;
@@ -276,9 +293,6 @@ public class RobotPlayerController : MonoBehaviour
         return new Vector2(Mathf.Sin(rad), Mathf.Cos(rad));
     }
 
-    // Movimento a veicolo (carro): il robot ruota lentamente verso la direzione richiesta,
-    // la velocità è un vettore con inerzia. La parte di velocità non allineata al muso (laterale)
-    // si smorza lentamente: è questo che produce la derapata. Sterzando si perde anche un po' di velocità.
     private Vector3 UpdateVehicleVelocity(Vector3 inputDir, RobotProfile p)
     {
         float dt = Time.deltaTime;
@@ -316,8 +330,6 @@ public class RobotPlayerController : MonoBehaviour
         return Vector3.ClampMagnitude(forward * forwardSpeed + lateral, maxSpeed);
     }
 
-    // Volo: mantiene la quota currentFlyHeight sopra il terreno. Sopra un burrone (nessun terreno)
-    // la quota è calcolata rispetto all'ultimo terreno incontrato.
     private float CalculateFlyVerticalVelocity()
     {
         Vector3 origin = transform.position + Vector3.up * (currentFlyHeight + 1f);
@@ -328,12 +340,10 @@ public class RobotPlayerController : MonoBehaviour
         float targetY = lastGroundY + currentFlyHeight;
         return Mathf.Clamp((targetY - transform.position.y) * 5f, -flyVerticalSpeed, flyVerticalSpeed);
     }
-
-    // Il robot non ruota in base al movimento: guarda sempre nella direzione orizzontale della camera.
-    // Eccezione: il carro, che ruota da solo in UpdateVehicleVelocity (serve alla derapata).
+    
     private void HandleRotation()
     {
-        if (currentProfile.movementMode == MovementMode.Vehicle) return;
+        if (currentProfile.attackKind == AttackKind.Ram) return;
 
         Quaternion target = Quaternion.Euler(0f, yaw, 0f);
         transform.rotation = Quaternion.RotateTowards(transform.rotation, target, rotationSpeed * Time.deltaTime);
@@ -351,14 +361,25 @@ public class RobotPlayerController : MonoBehaviour
         cameraPivot.rotation = Quaternion.Euler(pitch, yaw, 0f);
     }
 
-    // ------------------------------------------------------------------
-    // Abilità
-    // ------------------------------------------------------------------
+    #endregion
+    #region Abilities
 
     private void TryJump()
     {
         if (!currentProfile.canJump || !controller.isGrounded) return;
         verticalVelocity = Mathf.Sqrt(jumpHeight * -2f * gravity);
+        isJumping = true;
+        animator.SetTrigger("Jump");
+
+        if (lastMoveDirection.sqrMagnitude > 0.01f)
+        {
+            launchVelocity = lastMoveDirection.normalized * currentProfile.moveSpeed * speedScale * currentProfile.jumpLaunchMultiplier;
+            launchTimer = currentProfile.jumpLaunchDuration;
+        }
+        else
+        {
+            launchTimer = 0f;
+        }
     }
 
     private void SetAiming(bool value)
@@ -370,21 +391,24 @@ public class RobotPlayerController : MonoBehaviour
     {
         if (isAiming == value) return;
 
+        //SFX di inizio/fine mira
         isAiming = value;
         AimChanged?.Invoke(value);
     }
 
-    // ------------------------------------------------------------------
-    // Attacco
-    // ------------------------------------------------------------------
+    #endregion
+    #region Attack
 
     private void TryAttack()
     {
         if (attackState != AttackState.Ready) return;
-
-        // Il carro non ha un attacco attivo: danneggia investendo (vedi OnControllerColliderHit).
         if (currentProfile.attackKind == AttackKind.None || currentProfile.attackKind == AttackKind.Ram) return;
 
+        if (currentProfile.attackKind == AttackKind.MeleeSingle || currentProfile.attackKind == AttackKind.MeleeArea)
+        {
+            StartMeleeAttack(currentProfile);
+            return;
+        }
         attackRoutine = StartCoroutine(AttackRoutine(currentProfile));
     }
 
@@ -392,17 +416,14 @@ public class RobotPlayerController : MonoBehaviour
     {
         if (profile.windupTime > 0f)
         {
+            //Animazione di windup
+            //SFX di windup
             attackState = AttackState.Windup;
             yield return new WaitForSeconds(profile.windupTime);
         }
 
         switch (profile.attackKind)
         {
-            case AttackKind.MeleeSingle:
-            case AttackKind.MeleeArea:
-                PerformMelee(profile);
-                break;
-
             case AttackKind.ChargedRanged:
                 PerformRanged(profile, 0f);
                 break;
@@ -421,10 +442,7 @@ public class RobotPlayerController : MonoBehaviour
         }
 
         attackState = AttackState.Recovery;
-        yield return new WaitForSeconds(profile.recoveryTime);
-
-        attackState = AttackState.Ready;
-        attackRoutine = null;
+        attackRoutine = StartCoroutine(RecoveryRoutine(profile.recoveryTime));
     }
 
     private void CancelAttack()
@@ -432,74 +450,59 @@ public class RobotPlayerController : MonoBehaviour
         if (attackRoutine != null) StopCoroutine(attackRoutine);
         attackRoutine = null;
         attackState = AttackState.Ready;
+
+        if (meleeAnimation != null) meleeAnimation.Cancel();
+        if (meleeHitbox != null) meleeHitbox.Deactivate();
     }
 
-    private void PerformMelee(RobotProfile profile)
+    private void StartMeleeAttack(RobotProfile profile)
     {
-        Vector3 origin = transform.position + Vector3.up * attackOriginHeight;
-        int count = Physics.OverlapSphereNonAlloc(origin, profile.attackRange, overlapBuffer, hitMask, QueryTriggerInteraction.Ignore);
-
-        meleeTargets.Clear();
-        for (int i = 0; i < count; i++)
+        if (meleeHitbox == null || meleeAnimation == null)
         {
-            Collider col = overlapBuffer[i];
-            if (col.transform.IsChildOf(transform)) continue;
-
-            IDamageable damageable = col.GetComponentInParent<IDamageable>();
-            if (damageable == null) continue;
-
-            Vector3 toTarget = col.bounds.ClosestPoint(origin) - origin;
-            toTarget.y = 0f;
-            if (toTarget.sqrMagnitude > 0.0001f &&
-                Vector3.Angle(transform.forward, toTarget) > profile.attackAngle * 0.5f) continue;
-
-            float distance = toTarget.magnitude;
-            if (!meleeTargets.TryGetValue(damageable, out float best) || distance < best)
-                meleeTargets[damageable] = distance;
+            Debug.LogWarning("[RobotPlayerController] Mancano MeleeHitbox o MeleeAttackAnimation: attacco in mischia non eseguibile.", this);
+            return;
         }
 
-        if (meleeTargets.Count == 0) return;
+        attackState = AttackState.Windup;
+        meleeHitbox.Configure(gameObject, profile.damage, profile.knockbackDistance, profile.attackKind == AttackKind.MeleeArea);
+        meleeAnimation.PlayAttack();
+    }
 
-        if (profile.attackKind == AttackKind.MeleeSingle)
-        {
-            // Attacco preciso: solo il bersaglio più vicino.
-            IDamageable closest = null;
-            float closestDistance = float.MaxValue;
-            foreach (KeyValuePair<IDamageable, float> pair in meleeTargets)
-            {
-                if (pair.Value < closestDistance)
-                {
-                    closest = pair.Key;
-                    closestDistance = pair.Value;
-                }
-            }
-            closest?.TakeDamage(profile.damage, transform.forward, profile.knockbackDistance, gameObject);
-        }
-        else
-        {
-            // Attacco ad area: tutti i bersagli nel cono.
-            foreach (IDamageable target in meleeTargets.Keys)
-                target.TakeDamage(profile.damage, transform.forward, profile.knockbackDistance, gameObject);
-        }
+    private void HandleMeleeHitboxEnabled()
+    {
+        if (attackState != AttackState.Windup) return;
+
+        attackState = AttackState.Active;
+        meleeHitbox.Activate();
+    }
+
+    private void HandleMeleeHitboxDisabled()
+    {
+        if (attackState != AttackState.Active) return;
+
+        meleeHitbox.Deactivate();
+        attackState = AttackState.Recovery;
+        attackRoutine = StartCoroutine(RecoveryRoutine(currentProfile.recoveryTime));
+    }
+
+    private IEnumerator RecoveryRoutine(float duration)
+    {
+        yield return new WaitForSeconds(duration);
+
+        attackState = AttackState.Ready;
+        attackRoutine = null;
     }
 
     private Vector3 GetShotOrigin()
     {
-        return muzzle != null
-            ? muzzle.position
-            : transform.position + Vector3.up * attackOriginHeight + transform.forward * 0.5f;
+        return muzzle != null ? muzzle.position : transform.position + Vector3.up * attackOriginHeight + transform.forward * 0.5f;
     }
 
     private Vector3 GetShotDirection(RobotProfile profile, Vector3 origin, float spreadAngle)
     {
-        // Senza mira: i robot con faceCameraWhileAttacking (fuciliere, mitragliatore) sparano lungo la direzione
-        // orizzontale della camera, senza aspettare che il corpo finisca di ruotare. Gli altri sparano davanti a sé.
-        Vector3 direction = profile.faceCameraWhileAttacking
-            ? Quaternion.Euler(0f, yaw, 0f) * Vector3.forward
-            : transform.forward;
-
-        // Con la mira attiva il colpo segue invece il centro dello schermo (anche in verticale).
-        if (isAiming && aimCamera != null)
+        Vector3 direction = Quaternion.Euler(0f, yaw, 0f) * Vector3.forward;
+        
+        if (aimCamera != null)
         {
             Ray cameraRay = aimCamera.ViewportPointToRay(new Vector3(0.5f, 0.5f, 0f));
             Vector3 aimPoint = Physics.Raycast(cameraRay, out RaycastHit cameraHit, profile.attackRange, hitMask, QueryTriggerInteraction.Ignore)
@@ -517,7 +520,6 @@ public class RobotPlayerController : MonoBehaviour
         return direction;
     }
 
-    // Colpo hitscan. spreadAngle = ampiezza del cono di dispersione (0 = preciso).
     private void PerformRanged(RobotProfile profile, float spreadAngle)
     {
         Vector3 origin = GetShotOrigin();
@@ -534,7 +536,6 @@ public class RobotPlayerController : MonoBehaviour
         Debug.DrawLine(origin, end, Color.red, 0.15f);
     }
 
-    // Proiettile fisico: parte dalla bocca di fuoco con la dispersione del profilo.
     private void FireProjectile(RobotProfile profile)
     {
         Vector3 origin = GetShotOrigin();
@@ -559,14 +560,12 @@ public class RobotPlayerController : MonoBehaviour
         return sphere;
     }
 
-    // Carro: danno e spinta proporzionali alla velocità al momento dell'impatto.
     private void OnControllerColliderHit(ControllerColliderHit hit)
     {
         RobotProfile p = currentProfile;
         if (p == null || p.attackKind != AttackKind.Ram) return;
         if ((hitMask.value & (1 << hit.gameObject.layer)) == 0) return;
 
-        // Solo urti frontali (non il terreno, non urti di striscio all'indietro).
         if (hit.normal.y > 0.5f) return;
         Vector3 velocityDir = planarVelocity.normalized;
         if (Vector3.Dot(hit.moveDirection, velocityDir) < 0.5f) return;
@@ -580,98 +579,11 @@ public class RobotPlayerController : MonoBehaviour
 
         if (lastRamTime.TryGetValue(damageable, out float last) && Time.time - last < p.ramHitInterval) return;
 
-        if (lastRamTime.Count > 64) lastRamTime.Clear(); // evita di accumulare riferimenti a robot distrutti
+        if (lastRamTime.Count > 64) lastRamTime.Clear();
         lastRamTime[damageable] = Time.time;
 
         damageable.TakeDamage(p.damage * ratio, velocityDir, p.knockbackDistance * ratio, gameObject);
     }
 
-    // ------------------------------------------------------------------
-    // Profili di default (valori del GDD)
-    // ------------------------------------------------------------------
-
-    private static List<RobotProfile> CreateDefaultProfiles()
-    {
-        return new List<RobotProfile>
-        {
-            new RobotProfile
-            {
-                type = RobotType.Picchiatore,
-                maxHitPoints = 100f, moveSpeed = 1.5f, damage = 50f,
-                canJump = true,
-                attackKind = AttackKind.MeleeSingle,
-                attackRange = 1.5f, attackAngle = 60f,
-                windupTime = 0.1f, recoveryTime = 0.35f,
-                windupMoveMultiplier = 0.5f
-            },
-            new RobotProfile
-            {
-                type = RobotType.Guerriero,
-                maxHitPoints = 200f, moveSpeed = 1.25f, damage = 50f,
-                canJump = true,
-                attackKind = AttackKind.MeleeArea,
-                attackRange = 2.25f, attackAngle = 140f,
-                windupTime = 0.25f, recoveryTime = 1.0f,
-                windupMoveMultiplier = 0.25f
-            },
-            new RobotProfile
-            {
-                type = RobotType.Fuciliere,
-                maxHitPoints = 200f, moveSpeed = 0.75f, damage = 80f,
-                canAim = true,
-                attackKind = AttackKind.ChargedRanged,
-                attackRange = 60f,
-                windupTime = 1.0f, recoveryTime = 3.0f,
-                windupMoveMultiplier = 0.5f,
-                faceCameraWhileAttacking = true
-            },
-            new RobotProfile
-            {
-                // Raffica con alta dispersione, poi lungo cooldown. Mentre spara va a metà velocità.
-                type = RobotType.Mitragliatore,
-                maxHitPoints = 300f, moveSpeed = 1f, damage = 10f,
-                attackKind = AttackKind.BurstRanged,
-                attackRange = 40f,
-                windupTime = 0f, recoveryTime = 3.0f,
-                burstDuration = 1.5f, fireRate = 10f, spreadAngle = 12f,
-                activeMoveMultiplier = 0.5f,
-                projectileSpeed = 25f,
-                faceCameraWhileAttacking = true
-            },
-            new RobotProfile
-            {
-                // Movimento a veicolo, attacco passivo per investimento.
-                type = RobotType.Carro,
-                maxHitPoints = 200f, moveSpeed = 2f, damage = 10f, knockbackDistance = 2f,
-                attackKind = AttackKind.Ram,
-                movementMode = MovementMode.Vehicle,
-                vehicleMinSpeed = 0.25f, vehicleAcceleration = 1.0f, vehicleDeceleration = 1.0f,
-                vehicleTurnRate = 120f, vehicleLateralGrip = 1.2f, vehicleTurnSpeedLoss = 0.002f,
-                ramHitInterval = 0.6f, ramMinSpeedRatio = 0.15f
-            },
-            new RobotProfile
-            {
-                type = RobotType.Volante,
-                maxHitPoints = 100f, moveSpeed = 1f, damage = 50f,
-                canFly = true, flyHeight = 1.5f, flyMinHeight = 0.5f, flyMaxHeight = 4f, flyClimbSpeed = 2f,
-                attackKind = AttackKind.MeleeSingle,
-                attackRange = 2f, attackAngle = 80f,
-                windupTime = 0.1f, recoveryTime = 0.35f,
-                windupMoveMultiplier = 0.5f
-            }
-        };
-    }
-
-    private void OnDrawGizmosSelected()
-    {
-        RobotProfile p = currentProfile ?? (profiles != null ? profiles.Find(x => x.type == currentRobotType) : null);
-        if (p == null) return;
-        if (p.attackKind != AttackKind.MeleeSingle && p.attackKind != AttackKind.MeleeArea) return;
-
-        Vector3 origin = transform.position + Vector3.up * attackOriginHeight;
-        Gizmos.color = Color.yellow;
-        Gizmos.DrawWireSphere(origin, p.attackRange);
-        Gizmos.DrawRay(origin, Quaternion.Euler(0f, p.attackAngle * 0.5f, 0f) * transform.forward * p.attackRange);
-        Gizmos.DrawRay(origin, Quaternion.Euler(0f, -p.attackAngle * 0.5f, 0f) * transform.forward * p.attackRange);
-    }
+    #endregion
 }
