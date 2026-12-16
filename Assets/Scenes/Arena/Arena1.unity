@@ -425,6 +425,7 @@ MonoBehaviour:
   robotsList: {fileID: 11400000, guid: 5627ded74bb4beb49a69bbe78364dd43, type: 2}
   meleeHitbox: {fileID: 742347433}
   meleeAnimation: {fileID: 2114564410}
+  animator: {fileID: 0}
   speedScale: 1
   rotationSpeed: 720
   repathInterval: 0.25
@@ -1896,6 +1897,9 @@ PrefabInstance:
     - targetCorrespondingSourceObject: {fileID: 1570474673420162, guid: e15096f6ad141f94c87189fc98d14245, type: 3}
       insertIndex: -1
       addedObject: {fileID: 925088820}
+    - targetCorrespondingSourceObject: {fileID: 1570474673420162, guid: e15096f6ad141f94c87189fc98d14245, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 925088823}
   m_SourcePrefab: {fileID: 100100000, guid: e15096f6ad141f94c87189fc98d14245, type: 3}
 --- !u!4 &925088818 stripped
 Transform:
@@ -1934,6 +1938,19 @@ Transform:
   m_CorrespondingSourceObject: {fileID: 4922646608147862, guid: e15096f6ad141f94c87189fc98d14245, type: 3}
   m_PrefabInstance: {fileID: 925088817}
   m_PrefabAsset: {fileID: 0}
+--- !u!114 &925088823
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 925088819}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 21ef6f5f673edae47b84beb4fedab1d8, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::RobotDestroyer
+  robotRoot: {fileID: 0}
 --- !u!1 &939290545
 GameObject:
   m_ObjectHideFlags: 0
@@ -2296,6 +2313,9 @@ PrefabInstance:
     - targetCorrespondingSourceObject: {fileID: 1579757157460820, guid: 95344e3a28554d8458d1232fec57e1ee, type: 3}
       insertIndex: -1
       addedObject: {fileID: 1256266572}
+    - targetCorrespondingSourceObject: {fileID: 1579757157460820, guid: 95344e3a28554d8458d1232fec57e1ee, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 1256266573}
   m_SourcePrefab: {fileID: 100100000, guid: 95344e3a28554d8458d1232fec57e1ee, type: 3}
 --- !u!4 &1256266570 stripped
 Transform:
@@ -2329,6 +2349,19 @@ Animator:
   m_AllowConstantClipSamplingOptimization: 1
   m_KeepAnimatorStateOnDisable: 0
   m_WriteDefaultValuesOnDisable: 0
+--- !u!114 &1256266573
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1256266571}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 21ef6f5f673edae47b84beb4fedab1d8, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::RobotDestroyer
+  robotRoot: {fileID: 0}
 --- !u!1 &1326628768
 GameObject:
   m_ObjectHideFlags: 0
@@ -2431,6 +2464,7 @@ MonoBehaviour:
   robotsList: {fileID: 11400000, guid: 5627ded74bb4beb49a69bbe78364dd43, type: 2}
   meleeHitbox: {fileID: 0}
   meleeAnimation: {fileID: 0}
+  animator: {fileID: 0}
   speedScale: 1
   rotationSpeed: 720
   repathInterval: 0.25
@@ -3269,6 +3303,9 @@ PrefabInstance:
     - targetCorrespondingSourceObject: {fileID: 1765116360898588, guid: bdd91695cfcf4b643963af1fce587ef5, type: 3}
       insertIndex: -1
       addedObject: {fileID: 2114564410}
+    - targetCorrespondingSourceObject: {fileID: 1765116360898588, guid: bdd91695cfcf4b643963af1fce587ef5, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 2114564411}
   m_SourcePrefab: {fileID: 100100000, guid: bdd91695cfcf4b643963af1fce587ef5, type: 3}
 --- !u!4 &1913122847 stripped
 Transform:
@@ -3302,6 +3339,19 @@ MonoBehaviour:
   eventTimeout: 2
   fallbackWindupTime: 0.1
   fallbackActiveTime: 0.15
+--- !u!114 &2114564411
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2114564408}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 21ef6f5f673edae47b84beb4fedab1d8, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::RobotDestroyer
+  robotRoot: {fileID: 0}
 --- !u!1 &2136717692
 GameObject:
   m_ObjectHideFlags: 0
@@ -3312,6 +3362,7 @@ GameObject:
   m_Component:
   - component: {fileID: 2136717693}
   - component: {fileID: 2136717694}
+  - component: {fileID: 2136717695}
   m_Layer: 0
   m_Name: Meshes
   m_TagString: Untagged
@@ -3357,6 +3408,19 @@ Animator:
   m_AllowConstantClipSamplingOptimization: 1
   m_KeepAnimatorStateOnDisable: 0
   m_WriteDefaultValuesOnDisable: 0
+--- !u!114 &2136717695
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2136717692}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 21ef6f5f673edae47b84beb4fedab1d8, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::RobotDestroyer
+  robotRoot: {fileID: 0}
 --- !u!1660057539 &9223372036854775807
 SceneRoots:
   m_ObjectHideFlags: 0

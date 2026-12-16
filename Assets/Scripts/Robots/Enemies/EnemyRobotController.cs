@@ -528,8 +528,11 @@ public abstract class EnemyRobotController : MonoBehaviour, IDamageable
         currentHitPoints -= amount;
 
         if (currentHitPoints <= 0f)
+        {
+            //gameObject.GetComponent<NavMeshAgent>().enabled = false;
+            //gameObject.GetComponent<CapsuleCollider>().enabled = false;
             animator.SetTrigger("Dead");
-        //Destroy(gameObject);
+        }
     }
 
     protected static JumpDelayOption[] DefaultJumpDelays()
