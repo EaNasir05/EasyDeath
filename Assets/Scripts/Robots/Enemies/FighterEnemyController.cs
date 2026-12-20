@@ -8,30 +8,18 @@ public class FighterEnemyController : EnemyRobotController
     [Header("Start")]
     [SerializeField] private float startDelay = 1f;
 
-    [Header("Detection")]
-    [SerializeField] private float playerFacingTolerance = 45f;
-
     [Header("Jump")]
     [SerializeField] private float jumpCooldown = 3f;
     [SerializeField] private float failedJumpRetryDelay = 0.5f;
     [SerializeField] private float jumpHeight = 1.2f;
     [SerializeField] private float gravity = -20f;
     [SerializeField] private float jumpNavSampleDistance = 1f;
-    [SerializeField] private JumpDelayOption[] sideJumpDelays;
 
     protected override RobotType EnemyType => RobotType.Fighter;
 
     private State state;
     private float stateStartTime;
     private float lastJumpTime = float.NegativeInfinity;
-
-    protected override void Awake()
-    {
-        base.Awake();
-
-        if (sideJumpDelays == null || sideJumpDelays.Length == 0)
-            sideJumpDelays = DefaultJumpDelays();
-    }
 
     protected override void OnEnable()
     {
@@ -101,7 +89,7 @@ public class FighterEnemyController : EnemyRobotController
         {
             StopMoving();
 
-            if (CanStartMeleeAttack)
+            if (CanStartMeleeAttack && TickAttackDelay())
                 EnterAttack();
 
             return;
@@ -120,20 +108,8 @@ public class FighterEnemyController : EnemyRobotController
         {
             case RobotType.Sniper:
             case RobotType.Warrior:
-                return playerAttackState == AttackState.Windup;
-
             case RobotType.Fighter:
-                if (playerAttackState != AttackState.Ready ||
-                    !IsInsidePlayerAttackRange())
-                    return false;
-
-                Vector3 toEnemy = transform.position - PlayerTarget.position;
-                toEnemy.y = 0f;
-
-                return Vector3.Angle(
-                    PlayerTarget.forward,
-                    toEnemy
-                ) <= playerFacingTolerance;
+                return playerAttackState == AttackState.Windup;
 
             default:
                 return false;
@@ -162,7 +138,7 @@ public class FighterEnemyController : EnemyRobotController
 
         StartJump(
             kind,
-            sideJumpDelays,
+            GetJumpDelays(player.CurrentRobotType),
             jumpHeight,
             gravity,
             jumpNavSampleDistance,

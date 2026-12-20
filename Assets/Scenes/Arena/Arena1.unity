@@ -434,26 +434,34 @@ MonoBehaviour:
   slotSpacing: 1
   navSampleDistance: 1
   logAttackRange: 0
+  attackDelayRange: {x: 0, y: 0.3}
+  delaysVsFighter:
+  - weight: 30
+    delayRange: {x: 0, y: 0.15}
+  - weight: 60
+    delayRange: {x: 0.3, y: 0.5}
+  - weight: 10
+    delayRange: {x: 0.65, y: 0.85}
+  delaysVsWarrior:
+  - weight: 30
+    delayRange: {x: 0, y: 0.15}
+  - weight: 60
+    delayRange: {x: 0.3, y: 0.5}
+  - weight: 10
+    delayRange: {x: 0.65, y: 0.85}
+  delaysVsSniper:
+  - weight: 30
+    delayRange: {x: 0, y: 0.15}
+  - weight: 60
+    delayRange: {x: 0.3, y: 0.5}
+  - weight: 10
+    delayRange: {x: 0.65, y: 0.85}
   startDelay: 1
   jumpCooldown: 3
   failedJumpRetryDelay: 0.5
   jumpHeight: 1.2
   gravity: -20
   jumpNavSampleDistance: 1
-  sideJumpDelays:
-  - weight: 30
-    delayRange: {x: 0, y: 0.15}
-  - weight: 40
-    delayRange: {x: 0.3, y: 0.5}
-  - weight: 30
-    delayRange: {x: 0.65, y: 0.85}
-  backJumpDelays:
-  - weight: 30
-    delayRange: {x: 0, y: 0.15}
-  - weight: 40
-    delayRange: {x: 0.3, y: 0.5}
-  - weight: 30
-    delayRange: {x: 0.65, y: 0.85}
 --- !u!195 &208947598
 NavMeshAgent:
   m_ObjectHideFlags: 0
@@ -1719,13 +1727,14 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::MeleeAttackAnimation
   animator: {fileID: 824751204}
   attackTrigger: Attack
-  interruptState: 
-  interruptBlendTime: 0.05
+  returnState: 
+  returnBlendTime: 0.05
   eventTimeout: 2
   endEventTimeout: 2
   fallbackWindupTime: 0.1
   fallbackActiveTime: 0.15
   fallbackEndTime: 0.1
+  logEvents: 0
 --- !u!1 &836620623
 GameObject:
   m_ObjectHideFlags: 0
@@ -2147,13 +2156,14 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::MeleeAttackAnimation
   animator: {fileID: 925088821}
   attackTrigger: Attack
-  interruptState: 
-  interruptBlendTime: 0.05
+  returnState: 
+  returnBlendTime: 0.05
   eventTimeout: 2
   endEventTimeout: 2
   fallbackWindupTime: 0.1
   fallbackActiveTime: 0.15
   fallbackEndTime: 0.1
+  logEvents: 0
 --- !u!95 &925088821 stripped
 Animator:
   m_CorrespondingSourceObject: {fileID: 95562562778390042, guid: e15096f6ad141f94c87189fc98d14245, type: 3}
@@ -2285,20 +2295,34 @@ MonoBehaviour:
   slotSpacing: 1
   navSampleDistance: 1
   logAttackRange: 0
+  attackDelayRange: {x: 0, y: 0.3}
+  delaysVsFighter:
+  - weight: 30
+    delayRange: {x: 0, y: 0.15}
+  - weight: 60
+    delayRange: {x: 0.3, y: 0.5}
+  - weight: 10
+    delayRange: {x: 0.65, y: 0.85}
+  delaysVsWarrior:
+  - weight: 30
+    delayRange: {x: 0, y: 0.15}
+  - weight: 60
+    delayRange: {x: 0.3, y: 0.5}
+  - weight: 10
+    delayRange: {x: 0.65, y: 0.85}
+  delaysVsSniper:
+  - weight: 30
+    delayRange: {x: 0, y: 0.15}
+  - weight: 60
+    delayRange: {x: 0.3, y: 0.5}
+  - weight: 10
+    delayRange: {x: 0.65, y: 0.85}
   startDelay: 1
-  playerFacingTolerance: 45
   jumpCooldown: 3
   failedJumpRetryDelay: 0.5
   jumpHeight: 1.2
   gravity: -20
   jumpNavSampleDistance: 1
-  sideJumpDelays:
-  - weight: 30
-    delayRange: {x: 0, y: 0.15}
-  - weight: 40
-    delayRange: {x: 0.3, y: 0.5}
-  - weight: 30
-    delayRange: {x: 0.65, y: 0.85}
 --- !u!195 &1141955743
 NavMeshAgent:
   m_ObjectHideFlags: 0
@@ -2846,20 +2870,28 @@ MonoBehaviour:
   slotSpacing: 1
   navSampleDistance: 1
   logAttackRange: 0
-  startDelay: 1
-  playerFacingTolerance: 45
-  jumpCooldown: 3
-  failedJumpRetryDelay: 0.5
-  jumpHeight: 1.2
-  gravity: -20
-  jumpNavSampleDistance: 1
-  sideJumpDelays:
+  attackDelayRange: {x: 0.2, y: 0.6}
+  delaysVsFighter: []
+  delaysVsWarrior:
   - weight: 30
     delayRange: {x: 0, y: 0.15}
   - weight: 40
     delayRange: {x: 0.3, y: 0.5}
   - weight: 30
     delayRange: {x: 0.65, y: 0.85}
+  delaysVsSniper:
+  - weight: 30
+    delayRange: {x: 0, y: 0.15}
+  - weight: 40
+    delayRange: {x: 0.3, y: 0.5}
+  - weight: 30
+    delayRange: {x: 0.65, y: 0.85}
+  startDelay: 1
+  jumpCooldown: 3
+  failedJumpRetryDelay: 0.5
+  jumpHeight: 1.2
+  gravity: -20
+  jumpNavSampleDistance: 1
 --- !u!195 &1326628773
 NavMeshAgent:
   m_ObjectHideFlags: 0
@@ -3928,13 +3960,14 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::MeleeAttackAnimation
   animator: {fileID: 2114564409}
   attackTrigger: Attack
-  interruptState: 
-  interruptBlendTime: 0.05
+  returnState: 
+  returnBlendTime: 0.05
   eventTimeout: 2
   endEventTimeout: 2
   fallbackWindupTime: 0.1
   fallbackActiveTime: 0.15
   fallbackEndTime: 0.1
+  logEvents: 0
 --- !u!114 &2114564411
 MonoBehaviour:
   m_ObjectHideFlags: 0

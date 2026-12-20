@@ -15,26 +15,12 @@ public class WarriorEnemyController : EnemyRobotController
     [SerializeField] private float gravity = -20f;
     [SerializeField] private float jumpNavSampleDistance = 1f;
 
-    [SerializeField] private JumpDelayOption[] sideJumpDelays;
-    [SerializeField] private JumpDelayOption[] backJumpDelays;
-
     protected override RobotType EnemyType => RobotType.Warrior;
 
     private State state;
     private float stateStartTime;
     private float lastJumpTime = float.NegativeInfinity;
     private JumpKind currentJumpKind;
-
-    protected override void Awake()
-    {
-        base.Awake();
-
-        if (sideJumpDelays == null || sideJumpDelays.Length == 0)
-            sideJumpDelays = DefaultJumpDelays();
-
-        if (backJumpDelays == null || backJumpDelays.Length == 0)
-            backJumpDelays = DefaultJumpDelays();
-    }
 
     protected override void OnEnable()
     {
@@ -129,7 +115,7 @@ public class WarriorEnemyController : EnemyRobotController
         {
             StopMoving();
 
-            if (CanStartMeleeAttack)
+            if (CanStartMeleeAttack && TickAttackDelay())
             {
                 bool started = BeginMeleeAttack();
 
@@ -154,7 +140,7 @@ public class WarriorEnemyController : EnemyRobotController
 
             case RobotType.Fighter:
                 jump = JumpKind.Back;
-                return IsInsidePlayerAttackRange();
+                return player.CurrentAttackState == AttackState.Windup;
 
             default:
                 jump = JumpKind.Side;
@@ -187,13 +173,9 @@ public class WarriorEnemyController : EnemyRobotController
 
         StopMoving();
 
-        JumpDelayOption[] delays = kind == JumpKind.Back
-            ? backJumpDelays
-            : sideJumpDelays;
-
         StartJump(
             kind,
-            delays,
+            GetJumpDelays(player.CurrentRobotType),
             jumpHeight,
             gravity,
             jumpNavSampleDistance,

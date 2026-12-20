@@ -4,6 +4,7 @@ using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.AI;
+using UnityEngine.Serialization;
 using Random = UnityEngine.Random;
 
 [RequireComponent(typeof(NavMeshAgent))]
@@ -40,6 +41,24 @@ public abstract class EnemyRobotController : MonoBehaviour, IDamageable
     [SerializeField] private bool logAttackRange;
     private float movementSpeed;
 
+    [Header("Attack")]
+    [Tooltip("Attesa casuale, in secondi tra X e Y, prima di avviare ogni attacco (prima del windup).")]
+    [SerializeField] private Vector2 attackDelayRange = new Vector2(0.2f, 0.6f);
+
+    [Header("Dodge delays (by robot controlled by the player)")]
+    [Tooltip("Attesa prima della schivata contro un fighter: peso e intervallo in secondi.")]
+    [FormerlySerializedAs("backJumpDelays")]
+    [SerializeField] private JumpDelayOption[] delaysVsFighter;
+    [Tooltip("Attesa prima della schivata contro un warrior: peso e intervallo in secondi.")]
+    [FormerlySerializedAs("sideJumpDelays")]
+    [SerializeField] private JumpDelayOption[] delaysVsWarrior;
+    [Tooltip("Attesa prima della schivata contro uno sniper: peso e intervallo in secondi.")]
+    [FormerlySerializedAs("sideJumpDelays")]
+    [SerializeField] private JumpDelayOption[] delaysVsSniper;
+
+    private bool attackDelayRunning;
+    private float attackDelayEndTime;
+
     private const float AgentRecoverDistance = 3f;
 
     protected NavMeshAgent Agent { get; private set; }
@@ -65,6 +84,15 @@ public abstract class EnemyRobotController : MonoBehaviour, IDamageable
     {
         Agent = GetComponent<NavMeshAgent>();
         Agent.updateRotation = false;
+
+        if (delaysVsFighter == null || delaysVsFighter.Length == 0)
+            delaysVsFighter = DefaultJumpDelays(0f, 0.15f);
+
+        if (delaysVsWarrior == null || delaysVsWarrior.Length == 0)
+            delaysVsWarrior = DefaultJumpDelays(0.1f, 0.5f);
+
+        if (delaysVsSniper == null || delaysVsSniper.Length == 0)
+            delaysVsSniper = DefaultJumpDelays(0.2f, 0.6f);
 
         if (player == null)
             player = FindFirstObjectByType<RobotPlayerController>();
@@ -100,6 +128,7 @@ public abstract class EnemyRobotController : MonoBehaviour, IDamageable
     {
         if (!ActiveEnemies.Contains(this))
             ActiveEnemies.Add(this);
+        ResetAttackDelay();
 
         if (meleeAnimation != null)
         {
@@ -174,15 +203,33 @@ public abstract class EnemyRobotController : MonoBehaviour, IDamageable
         );
     }
 
-    protected bool IsInsidePlayerAttackRange()
+    protected bool TickAttackDelay()
     {
-        if (player == null || player.CurrentProfile == null) return false;
+        if (!attackDelayRunning)
+        {
+            attackDelayRunning = true;
 
-        Vector3 direction = transform.position - PlayerTarget.position;
-        direction.y = 0f;
+            float min = Mathf.Max(0f, Mathf.Min(attackDelayRange.x, attackDelayRange.y));
+            float max = Mathf.Max(0f, Mathf.Max(attackDelayRange.x, attackDelayRange.y));
+            attackDelayEndTime = Time.time + Random.Range(min, max);
+        }
 
-        return direction.sqrMagnitude <=
-               player.CurrentProfile.attackRange * player.CurrentProfile.attackRange;
+        return Time.time >= attackDelayEndTime;
+    }
+
+    protected void ResetAttackDelay()
+    {
+        attackDelayRunning = false;
+    }
+
+    protected JumpDelayOption[] GetJumpDelays(RobotType opponent)
+    {
+        switch (opponent)
+        {
+            case RobotType.Fighter: return delaysVsFighter;
+            case RobotType.Sniper: return delaysVsSniper;
+            default: return delaysVsWarrior;
+        }
     }
 
     protected bool IsPlayerInEnemyAttackRange()
@@ -197,6 +244,8 @@ public abstract class EnemyRobotController : MonoBehaviour, IDamageable
 
     protected void MoveToFreePoint()
     {
+        ResetAttackDelay();
+
         if (player == null || Profile == null || PlayerTarget == null) return;
         if (!EnsureAgentOnNavMesh()) return;
         if (Time.time < nextRepathTime) return;
@@ -245,6 +294,54 @@ public abstract class EnemyRobotController : MonoBehaviour, IDamageable
         Agent.SetDestination(destination);
     }
 
+    // Si allontana dal PG: sceglie, davanti a sé e ai lati, il punto sul NavMesh più lontano dal PG.
+    // Restituisce false se non esiste nessun punto che aumenti la distanza (angolo, muro, burrone).
+    protected bool MoveAwayFromPlayer(float stepDistance)
+    {
+        if (player == null || PlayerTarget == null) return false;
+        if (!EnsureAgentOnNavMesh()) return false;
+        if (Time.time < nextRepathTime) return true;
+
+        nextRepathTime = Time.time + repathInterval;
+
+        Vector3 playerPosition = PlayerTarget.position;
+
+        Vector3 away = transform.position - playerPosition;
+        away.y = 0f;
+        Vector3 baseDirection = away.sqrMagnitude > 0.0001f ? away.normalized : transform.forward;
+
+        float currentSqrDistance = (transform.position - playerPosition).sqrMagnitude;
+        float bestSqrDistance = currentSqrDistance;
+        Vector3 best = default;
+        bool found = false;
+
+        for (int i = -3; i <= 3; i++)
+        {
+            Vector3 candidate = transform.position + Quaternion.Euler(0f, i * 30f, 0f) * baseDirection * stepDistance;
+
+            if (!NavMesh.SamplePosition(candidate, out NavMeshHit hit, navSampleDistance, NavMesh.AllAreas)) continue;
+            if (IsClaimedByOthers(hit.position)) continue;
+
+            float sqrDistance = (hit.position - playerPosition).sqrMagnitude;
+            if (sqrDistance <= bestSqrDistance) continue;
+
+            best = hit.position;
+            bestSqrDistance = sqrDistance;
+            found = true;
+        }
+
+        if (!found)
+        {
+            StopMoving();
+            return false;
+        }
+
+        ClaimedPoint = best;
+        Agent.isStopped = false;
+        Agent.SetDestination(best);
+        return true;
+    }
+
     protected void StopMoving()
     {
         if (Agent != null && Agent.isActiveAndEnabled && Agent.isOnNavMesh)
@@ -273,6 +370,7 @@ public abstract class EnemyRobotController : MonoBehaviour, IDamageable
             return false;
 
         meleeAttackActive = true;
+        ResetAttackDelay();
 
         if (logAttackRange && PlayerTarget != null)
         {
@@ -342,6 +440,7 @@ public abstract class EnemyRobotController : MonoBehaviour, IDamageable
         Action<bool> onCompleted)
     {
         IsJumping = true;
+        ResetAttackDelay();
 
         StartCoroutine(JumpRoutine(
             kind,
@@ -579,25 +678,15 @@ public abstract class EnemyRobotController : MonoBehaviour, IDamageable
         Gizmos.DrawWireSphere(transform.position, profile.attackRange);
     }
 
-    protected static JumpDelayOption[] DefaultJumpDelays()
+    protected static JumpDelayOption[] DefaultJumpDelays(float min, float max)
     {
+        float step = (max - min) / 3f;
+
         return new[]
         {
-            new JumpDelayOption
-            {
-                weight = 30f,
-                delayRange = new Vector2(0f, 0.15f)
-            },
-            new JumpDelayOption
-            {
-                weight = 40f,
-                delayRange = new Vector2(0.3f, 0.5f)
-            },
-            new JumpDelayOption
-            {
-                weight = 30f,
-                delayRange = new Vector2(0.65f, 0.85f)
-            }
+            new JumpDelayOption { weight = 30f, delayRange = new Vector2(min, min + step) },
+            new JumpDelayOption { weight = 40f, delayRange = new Vector2(min + step, min + 2f * step) },
+            new JumpDelayOption { weight = 30f, delayRange = new Vector2(min + 2f * step, max) }
         };
     }
 }

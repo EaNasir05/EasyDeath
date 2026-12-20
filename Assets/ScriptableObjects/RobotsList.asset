@@ -16,7 +16,7 @@ MonoBehaviour:
   - type: 0
     prefab: {fileID: 0}
     maxHitPoints: 100
-    moveSpeed: 7.5
+    moveSpeed: 5
     damage: 50
     knockbackDistance: 0
     canJump: 1
@@ -51,7 +51,7 @@ MonoBehaviour:
   - type: 2
     prefab: {fileID: 0}
     maxHitPoints: 200
-    moveSpeed: 6
+    moveSpeed: 4
     damage: 50
     knockbackDistance: 0
     canJump: 1
