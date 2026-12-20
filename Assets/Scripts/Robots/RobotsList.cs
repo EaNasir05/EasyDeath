@@ -47,9 +47,9 @@ public class RobotProfile
     [Header("Attacks")]
     public AttackKind attackKind = AttackKind.None;
     public float attackRange = 1.5f;
-    [EnableIf("attackKind", AttackKind.ChargedRanged | AttackKind.BurstRanged), AllowNesting] public float windupTime = 0.1f;
-    [EnableIf("attackKind", AttackKind.MeleeSingle | AttackKind.MeleeArea), AllowNesting] public float recoveryTime = 0.35f;
-    [EnableIf("attackKind", AttackKind.MeleeSingle | AttackKind.MeleeArea), Range(0f, 1f), AllowNesting] public float windupMoveMultiplier = 1f;
+    [EnableIf("IsRangedAttack"), AllowNesting] public float windupTime = 0.1f;
+    [EnableIf("HasActiveAttack"), AllowNesting] public float recoveryTime = 0.35f;
+    [EnableIf("HasActiveAttack"), Range(0f, 1f), AllowNesting] public float windupMoveMultiplier = 1f;
 
     [Header("Burst Fire")]
     [EnableIf("attackKind", AttackKind.BurstRanged), AllowNesting] public float burstDuration = 1.5f;
@@ -70,8 +70,11 @@ public class RobotProfile
     [Header("Collision Damage")]
     [EnableIf("attackKind", AttackKind.Ram), AllowNesting] public float ramHitInterval = 0.6f;         // secondi prima di poter danneggiare di nuovo lo stesso bersaglio
     [EnableIf("attackKind", AttackKind.Ram), Range(0f, 1f), AllowNesting] public float ramMinSpeedRatio = 0.15f; // sotto questa frazione della velocità massima non danneggia
+
+    public bool IsRangedAttack() => attackKind == AttackKind.ChargedRanged || attackKind == AttackKind.BurstRanged;
+    public bool HasActiveAttack() => attackKind != AttackKind.None && attackKind != AttackKind.Ram;
 }
 
-public enum RobotType { Picchiatore, Fuciliere, Guerriero, Mitragliatore, Carro, Demolitore, Volante }
+public enum RobotType { Fighter, Sniper, Warrior, Gunner, Ram, Demo, Flying }
 
 public enum AttackKind { None, MeleeSingle, MeleeArea, ChargedRanged, BurstRanged, Ram }

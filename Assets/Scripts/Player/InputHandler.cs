@@ -23,7 +23,8 @@ public class InputHandler : MonoBehaviour
 
     public void OnAttack(InputValue input)
     {
-        OnAttackInput?.Invoke();
+        if (input.isPressed)
+            OnAttackInput?.Invoke();
     }
 
     public void OnCrouch(InputValue input)

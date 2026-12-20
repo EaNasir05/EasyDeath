@@ -1,15 +1,12 @@
 
 using UnityEngine;
 
-public class PicchiatoreEnemyController : EnemyRobotController
+public class WarriorEnemyController : EnemyRobotController
 {
-    private enum State { Start, Chase, Attack, Jump }
+    private enum State { Start, Chase, Attack, SideJump, BackJump }
 
     [Header("Start")]
     [SerializeField] private float startDelay = 1f;
-
-    [Header("Detection")]
-    [SerializeField] private float playerFacingTolerance = 45f;
 
     [Header("Jump")]
     [SerializeField] private float jumpCooldown = 3f;
@@ -17,14 +14,16 @@ public class PicchiatoreEnemyController : EnemyRobotController
     [SerializeField] private float jumpHeight = 1.2f;
     [SerializeField] private float gravity = -20f;
     [SerializeField] private float jumpNavSampleDistance = 1f;
-    [SerializeField] private JumpDelayOption[] sideJumpDelays;
 
-    protected override RobotType EnemyType => RobotType.Picchiatore;
+    [SerializeField] private JumpDelayOption[] sideJumpDelays;
+    [SerializeField] private JumpDelayOption[] backJumpDelays;
+
+    protected override RobotType EnemyType => RobotType.Warrior;
 
     private State state;
     private float stateStartTime;
-    private float lastAttackEndTime = float.NegativeInfinity;
     private float lastJumpTime = float.NegativeInfinity;
+    private JumpKind currentJumpKind;
 
     protected override void Awake()
     {
@@ -32,6 +31,9 @@ public class PicchiatoreEnemyController : EnemyRobotController
 
         if (sideJumpDelays == null || sideJumpDelays.Length == 0)
             sideJumpDelays = DefaultJumpDelays();
+
+        if (backJumpDelays == null || backJumpDelays.Length == 0)
+            backJumpDelays = DefaultJumpDelays();
     }
 
     protected override void OnEnable()
@@ -65,7 +67,23 @@ public class PicchiatoreEnemyController : EnemyRobotController
             case State.Chase:
                 UpdateChase();
                 break;
+
+            case State.Attack:
+                if (!IsMeleeAttackActive)
+                    RecoverFromAttack();
+                break;
+
+            case State.SideJump:
+            case State.BackJump:
+                if (!IsJumping)
+                    state = State.Chase;
+                break;
         }
+    }
+
+    private void RecoverFromAttack()
+    {
+        state = State.Chase;
     }
 
     private void UpdateStart()
@@ -74,7 +92,7 @@ public class PicchiatoreEnemyController : EnemyRobotController
             state = State.Chase;
     }
 
-    private void UpdateChase()
+    /*private void UpdateChase()
     {
         if (TryGetRequiredJump(out JumpKind jump) &&
             Time.time - lastJumpTime >= jumpCooldown)
@@ -87,8 +105,37 @@ public class PicchiatoreEnemyController : EnemyRobotController
         {
             StopMoving();
 
-            if (Time.time - lastAttackEndTime >= Profile.recoveryTime)
+            if (CanStartMeleeAttack)
                 EnterAttack();
+
+            return;
+        }
+
+        MoveToFreePoint();
+    }*/
+
+    private void UpdateChase()
+    {
+        bool inRange = IsPlayerInEnemyAttackRange();
+
+        if (TryGetRequiredJump(out JumpKind jump) &&
+            Time.time - lastJumpTime >= jumpCooldown)
+        {
+            EnterJump(jump);
+            return;
+        }
+
+        if (inRange)
+        {
+            StopMoving();
+
+            if (CanStartMeleeAttack)
+            {
+                bool started = BeginMeleeAttack();
+
+                if (started)
+                    state = State.Attack;
+            }
 
             return;
         }
@@ -98,30 +145,19 @@ public class PicchiatoreEnemyController : EnemyRobotController
 
     private bool TryGetRequiredJump(out JumpKind jump)
     {
-        jump = JumpKind.Side;
-
-        AttackState playerAttackState = player.CurrentAttackState;
-
         switch (player.CurrentRobotType)
         {
-            case RobotType.Fuciliere:
-            case RobotType.Guerriero:
-                return playerAttackState == AttackState.Windup;
+            case RobotType.Sniper:
+            case RobotType.Warrior:
+                jump = JumpKind.Side;
+                return player.CurrentAttackState == AttackState.Windup;
 
-            case RobotType.Picchiatore:
-                if (playerAttackState != AttackState.Ready ||
-                    !IsInsidePlayerAttackRange())
-                    return false;
-
-                Vector3 toEnemy = transform.position - player.transform.position;
-                toEnemy.y = 0f;
-
-                return Vector3.Angle(
-                    player.transform.forward,
-                    toEnemy
-                ) <= playerFacingTolerance;
+            case RobotType.Fighter:
+                jump = JumpKind.Back;
+                return IsInsidePlayerAttackRange();
 
             default:
+                jump = JumpKind.Side;
                 return false;
         }
     }
@@ -138,18 +174,26 @@ public class PicchiatoreEnemyController : EnemyRobotController
     {
         if (state != State.Attack) return;
 
-        lastAttackEndTime = Time.time;
         state = State.Chase;
     }
 
     private void EnterJump(JumpKind kind)
     {
-        state = State.Jump;
+        currentJumpKind = kind;
+
+        state = kind == JumpKind.Back
+            ? State.BackJump
+            : State.SideJump;
+
         StopMoving();
+
+        JumpDelayOption[] delays = kind == JumpKind.Back
+            ? backJumpDelays
+            : sideJumpDelays;
 
         StartJump(
             kind,
-            sideJumpDelays,
+            delays,
             jumpHeight,
             gravity,
             jumpNavSampleDistance,

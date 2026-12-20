@@ -36,10 +36,19 @@ public abstract class EnemyRobotController : MonoBehaviour, IDamageable
     [SerializeField] private int slotSamples = 12;
     [SerializeField] private float slotSpacing = 1f;
     [SerializeField] private float navSampleDistance = 1f;
+    [Tooltip("Scrive in console la distanza reale dal PG quando inizia un attacco.")]
+    [SerializeField] private bool logAttackRange;
     private float movementSpeed;
+
+    private const float AgentRecoverDistance = 3f;
 
     protected NavMeshAgent Agent { get; private set; }
     protected RobotProfile Profile { get; private set; }
+
+    protected bool IsMeleeAttackActive => meleeAttackActive;
+    protected bool CanStartMeleeAttack =>
+        meleeAnimation != null && Profile != null && meleeAnimation.CanAttack(Profile.recoveryTime);
+    protected bool IsJumping { get; private set; }
 
     public Vector3 ClaimedPoint { get; private set; }
     public float CurrentHitPoints => currentHitPoints;
@@ -96,6 +105,7 @@ public abstract class EnemyRobotController : MonoBehaviour, IDamageable
         {
             meleeAnimation.HitboxEnabled += HandleHitboxEnabled;
             meleeAnimation.HitboxDisabled += HandleHitboxDisabled;
+            meleeAnimation.AttackEnded += HandleAttackEnded;
             meleeAnimation.Aborted += HandleAttackAborted;
         }
     }
@@ -108,6 +118,7 @@ public abstract class EnemyRobotController : MonoBehaviour, IDamageable
         {
             meleeAnimation.HitboxEnabled -= HandleHitboxEnabled;
             meleeAnimation.HitboxDisabled -= HandleHitboxDisabled;
+            meleeAnimation.AttackEnded -= HandleAttackEnded;
             meleeAnimation.Aborted -= HandleAttackAborted;
         }
 
@@ -186,90 +197,74 @@ public abstract class EnemyRobotController : MonoBehaviour, IDamageable
 
     protected void MoveToFreePoint()
     {
-        if (Agent == null || !Agent.enabled || !Agent.isOnNavMesh)
-            return;
-
-        Agent.isStopped = false;
-
-        Vector3 target = PlayerTarget.position;
-        target.y = transform.position.y;
-
-        bool destinationSet = Agent.SetDestination(target);
-    }
-    
-    /*protected void MoveToFreePoint()
-    {
-        if (player == null || Profile == null || Agent == null) return;
-        if (!Agent.isActiveAndEnabled || !Agent.isOnNavMesh) return;
+        if (player == null || Profile == null || PlayerTarget == null) return;
+        if (!EnsureAgentOnNavMesh()) return;
         if (Time.time < nextRepathTime) return;
 
         nextRepathTime = Time.time + repathInterval;
 
-        Vector3 center = PlayerTarget.position;
-        float radius = Profile.attackRange * approachRadiusFactor;
+        Vector3 playerPosition = PlayerTarget.position;
 
-        Vector3 best = default;
-        float bestDistance = float.MaxValue;
-        bool foundPoint = false;
+        Vector3 away = transform.position - playerPosition;
+        away.y = 0f;
+        Vector3 baseDirection = away.sqrMagnitude > 0.0001f ? away.normalized : -transform.forward;
 
-        for (int pass = 0; pass < 2 && !foundPoint; pass++)
+        float radius = Mathf.Max(0.1f, Profile.attackRange * approachRadiusFactor);
+        float angleStep = 360f / Mathf.Max(1, slotSamples);
+
+        Vector3 destination = default;
+        bool found = false;
+
+        // Punto alla distanza d'attacco dal PG, dal lato in cui si trova già il nemico.
+        // Se è occupato da un altro nemico o fuori dal NavMesh si ruota attorno al PG.
+        for (int i = 0; i < slotSamples && !found; i++)
         {
-            bestDistance = float.MaxValue;
+            float angle = i == 0 ? 0f : ((i + 1) / 2) * angleStep * (i % 2 == 1 ? 1f : -1f);
+            Vector3 candidate = playerPosition + Quaternion.Euler(0f, angle, 0f) * baseDirection * radius;
 
-            for (int i = 0; i < slotSamples; i++)
-            {
-                float angle = i * Mathf.PI * 2f / Mathf.Max(1, slotSamples);
+            if (!NavMesh.SamplePosition(candidate, out NavMeshHit hit, navSampleDistance, NavMesh.AllAreas)) continue;
+            if (IsClaimedByOthers(hit.position)) continue;
 
-                Vector3 candidate = center +
-                    new Vector3(Mathf.Cos(angle), 0f, Mathf.Sin(angle)) * radius;
-
-                if (!NavMesh.SamplePosition(
-                        candidate,
-                        out NavMeshHit hit,
-                        navSampleDistance,
-                        NavMesh.AllAreas))
-                    continue;
-
-                if (pass == 0 && IsClaimedByOthers(hit.position))
-                    continue;
-
-                if (NavMesh.Raycast(
-                        transform.position,
-                        hit.position,
-                        out _,
-                        NavMesh.AllAreas))
-                    continue;
-
-                float distance = (hit.position - transform.position).sqrMagnitude;
-
-                if (distance < bestDistance)
-                {
-                    best = hit.position;
-                    bestDistance = distance;
-                    foundPoint = true;
-                }
-            }
+            destination = hit.position;
+            found = true;
         }
 
-        if (!foundPoint)
-        {
-            StopMoving();
-            return;
-        }
-
-        ClaimedPoint = best;
         Agent.isStopped = false;
 
-        Agent.SetDestination(best);
-    }*/
+        if (!found)
+        {
+            // Nessun punto libero: vado verso la posizione del PG proiettata sul NavMesh.
+            // Se il PG è fuori dal NavMesh tengo l'ultima destinazione invece di restare fermo.
+            if (!NavMesh.SamplePosition(playerPosition, out NavMeshHit playerHit, navSampleDistance * 2f, NavMesh.AllAreas))
+                return;
 
+            destination = playerHit.position;
+        }
+
+        ClaimedPoint = destination;
+        Agent.SetDestination(destination);
+    }
 
     protected void StopMoving()
     {
         if (Agent != null && Agent.isActiveAndEnabled && Agent.isOnNavMesh)
+        {
             Agent.isStopped = true;
+            Agent.velocity = Vector3.zero;
+        }
 
         ClaimedPoint = transform.position;
+    }
+
+    private bool EnsureAgentOnNavMesh()
+    {
+        if (Agent == null || !Agent.isActiveAndEnabled) return false;
+        if (Agent.isOnNavMesh) return true;
+
+        if (NavMesh.SamplePosition(transform.position, out NavMeshHit hit, AgentRecoverDistance, NavMesh.AllAreas))
+            return Agent.Warp(hit.position);
+
+        return false;
     }
 
     protected bool BeginMeleeAttack()
@@ -278,6 +273,13 @@ public abstract class EnemyRobotController : MonoBehaviour, IDamageable
             return false;
 
         meleeAttackActive = true;
+
+        if (logAttackRange && PlayerTarget != null)
+        {
+            Vector3 flat = PlayerTarget.position - transform.position;
+            flat.y = 0f;
+            Debug.Log($"[{GetType().Name}] Inizio attacco a distanza {flat.magnitude:F2} (range del profilo {Profile.attackRange:F2})", this);
+        }
 
         meleeHitbox.Configure(
             gameObject,
@@ -300,6 +302,14 @@ public abstract class EnemyRobotController : MonoBehaviour, IDamageable
     }
 
     private void HandleHitboxDisabled()
+    {
+        if (!meleeAttackActive) return;
+
+        if (meleeHitbox != null)
+            meleeHitbox.Deactivate();
+    }
+
+    private void HandleAttackEnded()
     {
         if (!meleeAttackActive) return;
 
@@ -331,13 +341,19 @@ public abstract class EnemyRobotController : MonoBehaviour, IDamageable
         float sampleDistance,
         Action<bool> onCompleted)
     {
+        IsJumping = true;
+
         StartCoroutine(JumpRoutine(
             kind,
             delays,
             jumpHeight,
             gravity,
             sampleDistance,
-            onCompleted
+            success =>
+            {
+                IsJumping = false;
+                onCompleted?.Invoke(success);
+            }
         ));
     }
 
@@ -349,61 +365,76 @@ public abstract class EnemyRobotController : MonoBehaviour, IDamageable
         float sampleDistance,
         Action<bool> onCompleted)
     {
-        yield return new WaitForSeconds(PickJumpDelay(delays));
+        bool success = false;
+        bool agentDisabled = false;
+        Vector3 target = default;
 
-        if (player == null || Agent == null)
+        try
         {
-            onCompleted?.Invoke(false);
-            yield break;
+            yield return new WaitForSeconds(PickJumpDelay(delays));
+
+            if (player == null || Agent == null || PlayerTarget == null)
+                yield break;
+
+            float duration = 2f * Mathf.Sqrt(
+                2f * jumpHeight / Mathf.Max(0.01f, Mathf.Abs(gravity))
+            );
+
+            float nominalDistance = JumpTraveled(duration);
+
+            if (!TryFindJumpTarget(kind, nominalDistance, sampleDistance, out target))
+                yield break;
+
+            Vector3 start = transform.position;
+            ClaimedPoint = target;
+
+            if (animator != null)
+                animator.SetTrigger(JumpHash);
+
+            Agent.enabled = false;
+            agentDisabled = true;
+
+            for (float t = 0f; t < duration; t += Time.deltaTime)
+            {
+                float u = Mathf.Clamp01(t / duration);
+
+                float progress = nominalDistance > 0.0001f
+                    ? Mathf.Clamp01(JumpTraveled(t) / nominalDistance)
+                    : u;
+
+                Vector3 position = Vector3.Lerp(start, target, progress);
+                position.y += 4f * jumpHeight * u * (1f - u);
+
+                transform.position = position;
+                yield return null;
+            }
+
+            transform.position = target;
+            ClaimedPoint = target;
+            success = true;
         }
-
-        float duration = 2f * Mathf.Sqrt(
-            2f * jumpHeight / Mathf.Max(0.01f, Mathf.Abs(gravity))
-        );
-
-        float nominalDistance = JumpTraveled(duration);
-
-        if (!TryFindJumpTarget(kind, nominalDistance, sampleDistance, out Vector3 target))
+        finally
         {
-            onCompleted?.Invoke(false);
-            yield break;
+            // Eseguito sempre, anche se la coroutine viene interrotta: l'agente non deve restare spento
+            // né fuori dal NavMesh, altrimenti il nemico resterebbe fermo per tutta la partita.
+            if (agentDisabled && Agent != null)
+            {
+                Agent.enabled = true;
+
+                if (Agent.isActiveAndEnabled)
+                {
+                    Vector3 landing = success ? target : transform.position;
+
+                    if (!Agent.Warp(landing) &&
+                        NavMesh.SamplePosition(transform.position, out NavMeshHit hit, AgentRecoverDistance, NavMesh.AllAreas))
+                    {
+                        Agent.Warp(hit.position);
+                    }
+                }
+            }
+
+            onCompleted?.Invoke(success);
         }
-
-        Vector3 start = transform.position;
-        ClaimedPoint = target;
-
-        if (animator != null)
-        {
-            animator.SetTrigger(JumpHash);
-            //animator.ResetTrigger(JumpHash);
-        }
-
-        Agent.enabled = false;
-
-        for (float t = 0f; t < duration; t += Time.deltaTime)
-        {
-            float u = Mathf.Clamp01(t / duration);
-
-            float progress = nominalDistance > 0.0001f
-                ? Mathf.Clamp01(JumpTraveled(t) / nominalDistance)
-                : u;
-
-            Vector3 position = Vector3.Lerp(start, target, progress);
-            position.y += 4f * jumpHeight * u * (1f - u);
-
-            transform.position = position;
-            yield return null;
-        }
-
-        transform.position = target;
-
-        Agent.enabled = true;
-
-        if (Agent.isOnNavMesh)
-            Agent.Warp(target);
-
-        ClaimedPoint = target;
-        onCompleted?.Invoke(true);
     }
 
     private float JumpTraveled(float time)
@@ -531,8 +562,21 @@ public abstract class EnemyRobotController : MonoBehaviour, IDamageable
         {
             //gameObject.GetComponent<NavMeshAgent>().enabled = false;
             //gameObject.GetComponent<CapsuleCollider>().enabled = false;
-            animator.SetTrigger("Dead");
+            if (animator != null)
+                animator.SetTrigger("Dead");
         }
+    }
+
+    protected virtual void OnDrawGizmosSelected()
+    {
+        RobotProfile profile = Profile != null
+            ? Profile
+            : robotsList != null ? robotsList.GetProfile(EnemyType) : null;
+
+        if (profile == null) return;
+
+        Gizmos.color = new Color(1f, 0.5f, 0f);
+        Gizmos.DrawWireSphere(transform.position, profile.attackRange);
     }
 
     protected static JumpDelayOption[] DefaultJumpDelays()

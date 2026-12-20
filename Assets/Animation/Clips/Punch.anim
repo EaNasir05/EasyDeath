@@ -36288,7 +36288,7 @@ AnimationClip:
     intParameter: 0
     messageOptions: 0
   - time: 1.1833333
-    functionName: Cancel
+    functionName: EndAttack
     data: 
     objectReferenceParameter: {fileID: 0}
     floatParameter: 0

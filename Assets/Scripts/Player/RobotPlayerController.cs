@@ -26,7 +26,7 @@ public class RobotPlayerController : MonoBehaviour
     private readonly int SpeedHash = Animator.StringToHash("Speed");
 
     [Header("Robot")]
-    [SerializeField] private RobotType currentRobotType = RobotType.Picchiatore;
+    [SerializeField] private RobotType currentRobotType = RobotType.Fighter;
     [SerializeField] private RobotsList robotsList;
     private List<RobotProfile> profiles;
 
@@ -127,7 +127,8 @@ public class RobotPlayerController : MonoBehaviour
         {
             meleeAnimation.HitboxEnabled += HandleMeleeHitboxEnabled;
             meleeAnimation.HitboxDisabled += HandleMeleeHitboxDisabled;
-            meleeAnimation.Aborted += CancelAttack;
+            meleeAnimation.AttackEnded += HandleMeleeAttackEnded;
+            meleeAnimation.Aborted += HandleMeleeAborted;
         }
 
         if (playerInput != null)
@@ -153,7 +154,8 @@ public class RobotPlayerController : MonoBehaviour
         {
             meleeAnimation.HitboxEnabled -= HandleMeleeHitboxEnabled;
             meleeAnimation.HitboxDisabled -= HandleMeleeHitboxDisabled;
-            meleeAnimation.Aborted -= CancelAttack;
+            meleeAnimation.AttackEnded -= HandleMeleeAttackEnded;
+            meleeAnimation.Aborted -= HandleMeleeAborted;
         }
 
         if (playerInput != null) playerInput.onControlsChanged -= HandleControlsChanged;
@@ -179,10 +181,12 @@ public class RobotPlayerController : MonoBehaviour
         RobotTypeChanged?.Invoke(type);
     }
 
+    private Transform BodyTransform => robotTransform != null ? robotTransform : transform;
+
     private void ResetFlyState()
     {
         currentFlyHeight = currentProfile.flyHeight;
-        lastGroundY = transform.position.y;
+        lastGroundY = BodyTransform.position.y;
     }
 
     #endregion
@@ -214,6 +218,17 @@ public class RobotPlayerController : MonoBehaviour
     {
         HandleMovement();
         HandleRotation();
+        UpdateMeleeRecovery();
+    }
+
+    // Attacchi in mischia: come per i nemici, il recovery si misura dalla fine dell'attacco (EndAttack).
+    // Con attackRoutine attivo il recovery è quello a coroutine dei robot a distanza.
+    private void UpdateMeleeRecovery()
+    {
+        if (attackState != AttackState.Recovery || attackRoutine != null) return;
+
+        if (meleeAnimation == null || meleeAnimation.CanAttack(currentProfile.recoveryTime))
+            attackState = AttackState.Ready;
     }
 
     private void LateUpdate()
@@ -345,13 +360,14 @@ public class RobotPlayerController : MonoBehaviour
 
     private float CalculateFlyVerticalVelocity()
     {
-        Vector3 origin = transform.position + Vector3.up * (currentFlyHeight + 1f);
+        Vector3 bodyPosition = BodyTransform.position;
+        Vector3 origin = bodyPosition + Vector3.up * (currentFlyHeight + 1f);
 
         if (Physics.Raycast(origin, Vector3.down, out RaycastHit hit, currentFlyHeight + 30f, groundMask, QueryTriggerInteraction.Ignore))
             lastGroundY = hit.point.y;
 
         float targetY = lastGroundY + currentFlyHeight;
-        return Mathf.Clamp((targetY - transform.position.y) * 5f, -flyVerticalSpeed, flyVerticalSpeed);
+        return Mathf.Clamp((targetY - bodyPosition.y) * 5f, -flyVerticalSpeed, flyVerticalSpeed);
     }
     
     private void HandleRotation()
@@ -487,6 +503,8 @@ public class RobotPlayerController : MonoBehaviour
             return;
         }
 
+        if (!meleeAnimation.CanAttack(profile.recoveryTime)) return;
+
         attackState = AttackState.Windup;
         meleeHitbox.Configure(gameObject, profile.damage, profile.knockbackDistance, profile.attackKind == AttackKind.MeleeArea);
         meleeAnimation.PlayAttack();
@@ -505,8 +523,20 @@ public class RobotPlayerController : MonoBehaviour
         if (attackState != AttackState.Active) return;
 
         meleeHitbox.Deactivate();
+    }
+
+    private void HandleMeleeAttackEnded()
+    {
+        if (attackState != AttackState.Active) return;
+
         attackState = AttackState.Recovery;
-        attackRoutine = StartCoroutine(RecoveryRoutine(currentProfile.recoveryTime));
+    }
+
+    private void HandleMeleeAborted()
+    {
+        if (meleeHitbox != null) meleeHitbox.Deactivate();
+
+        attackState = AttackState.Recovery;
     }
 
     private IEnumerator RecoveryRoutine(float duration)
@@ -519,7 +549,7 @@ public class RobotPlayerController : MonoBehaviour
 
     private Vector3 GetShotOrigin()
     {
-        return muzzle != null ? muzzle.position : transform.position + Vector3.up * attackOriginHeight + transform.forward * 0.5f;
+        return muzzle != null ? muzzle.position : BodyTransform.position + Vector3.up * attackOriginHeight + BodyTransform.forward * 0.5f;
     }
 
     private Vector3 GetShotDirection(RobotProfile profile, Vector3 origin, float spreadAngle)
