@@ -59,22 +59,10 @@ public class RobotProfile
     [EnableIf("attackKind", AttackKind.BurstRanged), AllowNesting] public GameObject projectilePrefab;
     [EnableIf("attackKind", AttackKind.BurstRanged), AllowNesting] public float projectileSpeed = 25f;
 
-    [Header("Vehicle Movement")]
-    [EnableIf("attackKind", AttackKind.Ram), AllowNesting] public float vehicleMinSpeed = 0.25f;       // velocità minima quando si preme avanti
-    [EnableIf("attackKind", AttackKind.Ram), AllowNesting] public float vehicleAcceleration = 1.0f;    // m/s^2 (bassa = accelerazione lunga)
-    [EnableIf("attackKind", AttackKind.Ram), AllowNesting] public float vehicleDeceleration = 1.0f;    // m/s^2 senza input
-    [EnableIf("attackKind", AttackKind.Ram), AllowNesting] public float vehicleTurnRate = 120f;        // gradi/s: sterzo limitato
-    [EnableIf("attackKind", AttackKind.Ram), AllowNesting] public float vehicleLateralGrip = 1.2f;     // m/s^2: più è basso più derapa
-    [EnableIf("attackKind", AttackKind.Ram), AllowNesting] public float vehicleTurnSpeedLoss = 0.002f;
-
-    [Header("Collision Damage")]
-    [EnableIf("attackKind", AttackKind.Ram), AllowNesting] public float ramHitInterval = 0.6f;         // secondi prima di poter danneggiare di nuovo lo stesso bersaglio
-    [EnableIf("attackKind", AttackKind.Ram), Range(0f, 1f), AllowNesting] public float ramMinSpeedRatio = 0.15f; // sotto questa frazione della velocità massima non danneggia
-
     public bool IsRangedAttack() => attackKind == AttackKind.ChargedRanged || attackKind == AttackKind.BurstRanged;
-    public bool HasActiveAttack() => attackKind != AttackKind.None && attackKind != AttackKind.Ram;
+    public bool HasActiveAttack() => attackKind != AttackKind.None;
 }
 
-public enum RobotType { Fighter, Sniper, Warrior, Gunner, Ram, Demo, Flying }
+public enum RobotType { Fighter, Sniper, Warrior, Gunner, Flying }
 
-public enum AttackKind { None, MeleeSingle, MeleeArea, ChargedRanged, BurstRanged, Ram }
+public enum AttackKind { None, MeleeSingle, MeleeArea, ChargedRanged, BurstRanged }

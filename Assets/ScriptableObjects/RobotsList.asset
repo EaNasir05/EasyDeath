@@ -17,7 +17,7 @@ MonoBehaviour:
     prefab: {fileID: 0}
     maxHitPoints: 100
     moveSpeed: 5
-    damage: 50
+    damage: 40
     knockbackDistance: 0
     canJump: 1
     canAim: 0
@@ -40,20 +40,12 @@ MonoBehaviour:
     activeMoveMultiplier: 0
     projectilePrefab: {fileID: 0}
     projectileSpeed: 0
-    vehicleMinSpeed: 0
-    vehicleAcceleration: 0
-    vehicleDeceleration: 0
-    vehicleTurnRate: 0
-    vehicleLateralGrip: 0
-    vehicleTurnSpeedLoss: 0
-    ramHitInterval: 0
-    ramMinSpeedRatio: 0
   - type: 2
     prefab: {fileID: 0}
     maxHitPoints: 200
     moveSpeed: 4
     damage: 50
-    knockbackDistance: 0
+    knockbackDistance: 0.5
     canJump: 1
     canAim: 0
     canFly: 0
@@ -75,18 +67,10 @@ MonoBehaviour:
     activeMoveMultiplier: 0
     projectilePrefab: {fileID: 0}
     projectileSpeed: 0
-    vehicleMinSpeed: 0
-    vehicleAcceleration: 0
-    vehicleDeceleration: 0
-    vehicleTurnRate: 0
-    vehicleLateralGrip: 0
-    vehicleTurnSpeedLoss: 0
-    ramHitInterval: 0
-    ramMinSpeedRatio: 0
   - type: 1
     prefab: {fileID: 0}
     maxHitPoints: 120
-    moveSpeed: 6
+    moveSpeed: 3
     damage: 80
     knockbackDistance: 0
     canJump: 0
@@ -110,11 +94,57 @@ MonoBehaviour:
     activeMoveMultiplier: 0
     projectilePrefab: {fileID: 0}
     projectileSpeed: 0
-    vehicleMinSpeed: 0
-    vehicleAcceleration: 0
-    vehicleDeceleration: 0
-    vehicleTurnRate: 0
-    vehicleLateralGrip: 0
-    vehicleTurnSpeedLoss: 0
-    ramHitInterval: 0
-    ramMinSpeedRatio: 0
+  - type: 3
+    prefab: {fileID: 0}
+    maxHitPoints: 300
+    moveSpeed: 4
+    damage: 10
+    knockbackDistance: 0
+    canJump: 0
+    canAim: 0
+    canFly: 0
+    jumpLaunchMultiplier: 0
+    jumpLaunchDuration: 0
+    jumpMoveMultiplier: 0
+    flyHeight: 0
+    flyMinHeight: 0
+    flyMaxHeight: 0
+    flyClimbSpeed: 0
+    attackKind: 4
+    attackRange: 20
+    windupTime: 1
+    recoveryTime: 5
+    windupMoveMultiplier: 0.5
+    burstDuration: 4
+    fireRate: 3
+    spreadAngle: 15
+    activeMoveMultiplier: 0.5
+    projectilePrefab: {fileID: 0}
+    projectileSpeed: 10
+  - type: 4
+    prefab: {fileID: 0}
+    maxHitPoints: 80
+    moveSpeed: 5
+    damage: 40
+    knockbackDistance: 0
+    canJump: 0
+    canAim: 0
+    canFly: 1
+    jumpLaunchMultiplier: 0
+    jumpLaunchDuration: 0
+    jumpMoveMultiplier: 0
+    flyHeight: 5
+    flyMinHeight: 1
+    flyMaxHeight: 10
+    flyClimbSpeed: 3
+    attackKind: 1
+    attackRange: 1
+    windupTime: 1
+    recoveryTime: 0.5
+    windupMoveMultiplier: 0.75
+    burstDuration: 4
+    fireRate: 3
+    spreadAngle: 15
+    activeMoveMultiplier: 0.5
+    projectilePrefab: {fileID: 0}
+    projectileSpeed: 10

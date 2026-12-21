@@ -82,7 +82,6 @@ public class RobotPlayerController : MonoBehaviour
 
     private AttackState attackState = AttackState.Ready;
     private Coroutine attackRoutine;
-    private readonly Dictionary<IDamageable, float> lastRamTime = new Dictionary<IDamageable, float>();
 
     private void Awake()
     {
@@ -173,7 +172,6 @@ public class RobotPlayerController : MonoBehaviour
         verticalVelocity = Mathf.Min(verticalVelocity, 0f);
         isJumping = false;
         launchTimer = 0f;
-        lastRamTime.Clear();
 
         currentRobotType = type;
         currentProfile = robotsList.GetProfile(type);
@@ -246,24 +244,17 @@ public class RobotPlayerController : MonoBehaviour
         direction = Vector3.ClampMagnitude(direction, 1f);
         lastMoveDirection = direction;
 
-        if (currentProfile.attackKind == AttackKind.Ram)
+        float speed = currentProfile.moveSpeed * speedScale * GetAttackMoveMultiplier();
+        if (isJumping)
         {
-            planarVelocity = UpdateVehicleVelocity(direction, currentProfile);
+            Vector3 airVelocity = direction * speed * currentProfile.jumpMoveMultiplier;
+            launchTimer = Mathf.Max(0f, launchTimer - Time.deltaTime);
+            float launchBlend = launchTimer / Mathf.Max(0.01f, currentProfile.jumpLaunchDuration);
+            planarVelocity = Vector3.Lerp(airVelocity, launchVelocity, launchBlend);
         }
         else
         {
-            float speed = currentProfile.moveSpeed * speedScale * GetAttackMoveMultiplier();
-            if (isJumping)
-            {
-                Vector3 airVelocity = direction * speed * currentProfile.jumpMoveMultiplier;
-                launchTimer = Mathf.Max(0f, launchTimer - Time.deltaTime);
-                float launchBlend = launchTimer / Mathf.Max(0.01f, currentProfile.jumpLaunchDuration);
-                planarVelocity = Vector3.Lerp(airVelocity, launchVelocity, launchBlend);
-            }
-            else
-            {
-                planarVelocity = direction * speed;
-            }
+            planarVelocity = direction * speed;
         }
 
         if (currentProfile.canFly)
@@ -292,13 +283,6 @@ public class RobotPlayerController : MonoBehaviour
         }
 
         controller.Move((planarVelocity + Vector3.up * verticalVelocity) * Time.deltaTime);
-
-        if (currentProfile.attackKind == AttackKind.Ram)
-        {
-            Vector3 actual = controller.velocity;
-            actual.y = 0f;
-            if (actual.sqrMagnitude < planarVelocity.sqrMagnitude) planarVelocity = actual;
-        }
     }
 
     private float GetAttackMoveMultiplier()
@@ -321,43 +305,6 @@ public class RobotPlayerController : MonoBehaviour
         return new Vector2(Mathf.Sin(rad), Mathf.Cos(rad));
     }
 
-    private Vector3 UpdateVehicleVelocity(Vector3 inputDir, RobotProfile p)
-    {
-        float dt = Time.deltaTime;
-        float maxSpeed = p.moveSpeed * speedScale;
-        float minSpeed = p.vehicleMinSpeed * speedScale;
-        bool hasInput = inputDir.sqrMagnitude > 0.01f;
-
-        if (hasInput)
-        {
-            Vector3 forwardBefore = robotTransform.forward;
-            Quaternion target = Quaternion.LookRotation(inputDir, Vector3.up);
-            robotTransform.rotation = Quaternion.RotateTowards(robotTransform.rotation, target, p.vehicleTurnRate * dt);
-
-            float turned = Vector3.Angle(forwardBefore, robotTransform.forward);
-            planarVelocity *= Mathf.Clamp01(1f - p.vehicleTurnSpeedLoss * turned);
-        }
-
-        Vector3 forward = robotTransform.forward;
-        float forwardSpeed = Vector3.Dot(planarVelocity, forward);
-        Vector3 lateral = planarVelocity - forward * forwardSpeed;
-
-        if (hasInput)
-        {
-            float targetSpeed = maxSpeed * Mathf.Clamp01(inputDir.magnitude);
-            forwardSpeed = Mathf.MoveTowards(forwardSpeed, targetSpeed, p.vehicleAcceleration * dt);
-            if (forwardSpeed >= 0f && forwardSpeed < minSpeed) forwardSpeed = minSpeed;
-        }
-        else
-        {
-            forwardSpeed = Mathf.MoveTowards(forwardSpeed, 0f, p.vehicleDeceleration * dt);
-        }
-
-        lateral = Vector3.MoveTowards(lateral, Vector3.zero, p.vehicleLateralGrip * dt);
-
-        return Vector3.ClampMagnitude(forward * forwardSpeed + lateral, maxSpeed);
-    }
-
     private float CalculateFlyVerticalVelocity()
     {
         Vector3 bodyPosition = BodyTransform.position;
@@ -372,7 +319,6 @@ public class RobotPlayerController : MonoBehaviour
     
     private void HandleRotation()
     {
-        if (currentProfile.attackKind == AttackKind.Ram) return;
         if (robotTransform == null) return;
 
         Quaternion target = Quaternion.Euler(0f, yaw, 0f);
@@ -442,7 +388,7 @@ public class RobotPlayerController : MonoBehaviour
     private void TryAttack()
     {
         if (attackState != AttackState.Ready) return;
-        if (currentProfile.attackKind == AttackKind.None || currentProfile.attackKind == AttackKind.Ram) return;
+        if (currentProfile.attackKind == AttackKind.None) return;
 
         if (currentProfile.attackKind == AttackKind.MeleeSingle || currentProfile.attackKind == AttackKind.MeleeArea)
         {
@@ -456,8 +402,10 @@ public class RobotPlayerController : MonoBehaviour
     {
         if (profile.windupTime > 0f)
         {
-            //Animazione di windup
-            //SFX di windup
+            if (currentProfile.type == RobotType.Sniper)
+            {
+                animator.SetInteger("AttackState", 1);
+            }
             attackState = AttackState.Windup;
             yield return new WaitForSeconds(profile.windupTime);
         }
@@ -574,8 +522,20 @@ public class RobotPlayerController : MonoBehaviour
         return direction;
     }
 
+    private IEnumerator UpdateAttackAnimation()
+    {
+        animator.SetInteger("AttackState", 2);
+        yield return new WaitForSeconds(0.15f);
+        animator.SetInteger("AttackState", 0);
+    }
+
     private void PerformRanged(RobotProfile profile, float spreadAngle)
     {
+        if (currentProfile.type == RobotType.Sniper)
+        {
+            StartCoroutine(UpdateAttackAnimation());
+        }
+
         Vector3 origin = GetShotOrigin();
         Vector3 direction = GetShotDirection(profile, origin, spreadAngle);
 
@@ -612,31 +572,6 @@ public class RobotPlayerController : MonoBehaviour
         sphere.transform.SetPositionAndRotation(position, rotation);
         sphere.transform.localScale = Vector3.one * 0.15f;
         return sphere;
-    }
-
-    private void OnControllerColliderHit(ControllerColliderHit hit)
-    {
-        RobotProfile p = currentProfile;
-        if (p == null || p.attackKind != AttackKind.Ram) return;
-        if ((hitMask.value & (1 << hit.gameObject.layer)) == 0) return;
-
-        if (hit.normal.y > 0.5f) return;
-        Vector3 velocityDir = planarVelocity.normalized;
-        if (Vector3.Dot(hit.moveDirection, velocityDir) < 0.5f) return;
-
-        float maxSpeed = Mathf.Max(0.01f, p.moveSpeed * speedScale);
-        float ratio = Mathf.Clamp01(planarVelocity.magnitude / maxSpeed);
-        if (ratio < p.ramMinSpeedRatio) return;
-
-        IDamageable damageable = hit.collider.GetComponentInParent<IDamageable>();
-        if (damageable == null) return;
-
-        if (lastRamTime.TryGetValue(damageable, out float last) && Time.time - last < p.ramHitInterval) return;
-
-        if (lastRamTime.Count > 64) lastRamTime.Clear();
-        lastRamTime[damageable] = Time.time;
-
-        damageable.TakeDamage(p.damage * ratio, velocityDir, p.knockbackDistance * ratio, gameObject);
     }
 
     #endregion

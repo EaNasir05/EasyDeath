@@ -1,4 +1,5 @@
 using System;
+using System.Collections;
 using UnityEngine;
 
 public class SniperEnemyController : EnemyRobotController
@@ -9,24 +10,16 @@ public class SniperEnemyController : EnemyRobotController
     [SerializeField] private float startDelay = 1f;
 
     [Header("Attack")]
-    [Tooltip("Punto da cui parte il colpo. Se vuoto parte da shotOriginHeight sopra il robot.")]
     [SerializeField] private Transform muzzle;
     [SerializeField] private float shotOriginHeight = 1.2f;
-    [Tooltip("Altezza del bersaglio sul PG, dai suoi piedi.")]
     [SerializeField] private float aimHeight = 1f;
-    [Tooltip("Secondi prima dello sparo in cui la mira smette di seguire il PG: in quel tempo il colpo si può schivare. 0 = segue il PG fino allo sparo.")]
     [SerializeField] private float aimLockTime = 0.35f;
-    [Tooltip("Layer colpiti dal proiettile: PG e ambiente. Escludi il layer dei nemici.")]
     [SerializeField] private LayerMask hitMask = ~0;
 
     [Header("Fallback")]
-    [Tooltip("X: se il PG è entro questa distanza il cecchino arretra.")]
     [SerializeField] private float fallbackTriggerDistance = 6f;
-    [Tooltip("Distanza dal PG oltre la quale il fallback termina.")]
     [SerializeField] private float fallbackSafeDistance = 9f;
-    [Tooltip("N: secondi massimi nello stato di fallback.")]
     [SerializeField] private float fallbackMaxDuration = 3f;
-    [Tooltip("Se il fallback scade senza essersi allontanati abbastanza, secondi prima di poterlo riattivare.")]
     [SerializeField] private float fallbackCooldown = 5f;
     [SerializeField] private float fleeStepDistance = 4f;
 
@@ -81,19 +74,11 @@ public class SniperEnemyController : EnemyRobotController
         }
     }
 
-    // ------------------------------------------------------------------
-    // START
-    // ------------------------------------------------------------------
-
     private void UpdateStart()
     {
         if (Time.time - stateStartTime >= startDelay)
             state = State.Idle;
     }
-
-    // ------------------------------------------------------------------
-    // IDLE
-    // ------------------------------------------------------------------
 
     private void UpdateIdle()
     {
@@ -111,15 +96,13 @@ public class SniperEnemyController : EnemyRobotController
             EnterAttack();
     }
 
-    // ------------------------------------------------------------------
-    // ATTACK
-    // ------------------------------------------------------------------
-
     private void EnterAttack()
     {
         state = State.Attack;
         attackStartTime = Time.time;
         aimLocked = false;
+        Debug.Log("CARICO ATTACCO SNIPER");
+        animator.SetInteger("AttackState", 1);
 
         ResetAttackDelay();
         StopMoving();
@@ -151,6 +134,9 @@ public class SniperEnemyController : EnemyRobotController
 
     private void FireShot()
     {
+        Debug.Log("SPARO SNIPER");
+        animator.SetInteger("AttackState", 2);
+
         Vector3 origin = muzzle != null
             ? muzzle.position
             : transform.position + Vector3.up * shotOriginHeight;
@@ -175,12 +161,16 @@ public class SniperEnemyController : EnemyRobotController
             break;
         }
 
+        StartCoroutine(ResetAttackAnimation());
+
         Debug.DrawLine(origin, end, Color.red, 0.15f);
     }
 
-    // ------------------------------------------------------------------
-    // FALLBACK
-    // ------------------------------------------------------------------
+    private IEnumerator ResetAttackAnimation()
+    {
+        yield return new WaitForSeconds(0.15f);
+        animator.SetInteger("AttackState", 0);
+    }
 
     private void EnterFallback()
     {

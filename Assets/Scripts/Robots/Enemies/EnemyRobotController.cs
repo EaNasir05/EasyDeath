@@ -25,7 +25,7 @@ public abstract class EnemyRobotController : MonoBehaviour, IDamageable
     [SerializeField] private RobotsList robotsList;
     [SerializeField] protected MeleeHitbox meleeHitbox;
     [SerializeField] protected MeleeAttackAnimation meleeAnimation;
-    [SerializeField] private Animator animator;
+    [SerializeField] protected Animator animator;
     private static readonly int SpeedHash = Animator.StringToHash("Speed");
     private static readonly int JumpHash = Animator.StringToHash("Jump");
 
