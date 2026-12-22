@@ -15,6 +15,8 @@ public class SniperEnemyController : EnemyRobotController
     [SerializeField] private float aimHeight = 1f;
     [SerializeField] private float aimLockTime = 0.35f;
     [SerializeField] private LayerMask hitMask = ~0;
+    [Tooltip("Linea del colpo mostrata durante il windup. Se vuoto viene cercata tra i figli o creata.")]
+    [SerializeField] private ShotLineVfx shotLine;
 
     [Header("Fallback")]
     [SerializeField] private float fallbackTriggerDistance = 6f;
@@ -25,6 +27,8 @@ public class SniperEnemyController : EnemyRobotController
 
     protected override RobotType EnemyType => RobotType.Sniper;
 
+    private const int ShotBufferSize = 16;
+
     private State state;
     private float stateStartTime;
     private float lastAttackEndTime = float.NegativeInfinity;
@@ -33,10 +37,19 @@ public class SniperEnemyController : EnemyRobotController
     private float attackStartTime;
     private bool aimLocked;
     private Vector3 lockedAimPoint;
+    private readonly RaycastHit[] shotBuffer = new RaycastHit[ShotBufferSize];
 
     private void OnValidate()
     {
         fallbackSafeDistance = Mathf.Max(fallbackSafeDistance, fallbackTriggerDistance + 0.5f);
+    }
+
+    protected override void Awake()
+    {
+        base.Awake();
+
+        if (shotLine == null) shotLine = GetComponentInChildren<ShotLineVfx>(true);
+        if (shotLine == null) shotLine = ShotLineVfx.CreateDefault(transform);
     }
 
     protected override void OnEnable()
@@ -46,6 +59,15 @@ public class SniperEnemyController : EnemyRobotController
         state = State.Start;
         stateStartTime = Time.time;
         fallbackCooldownEndTime = 0f;
+
+        if (shotLine != null) shotLine.Hide();
+    }
+
+    protected override void OnDisable()
+    {
+        base.OnDisable();
+
+        if (shotLine != null) shotLine.Hide();
     }
 
     protected override void Update()
@@ -101,7 +123,6 @@ public class SniperEnemyController : EnemyRobotController
         state = State.Attack;
         attackStartTime = Time.time;
         aimLocked = false;
-        Debug.Log("CARICO ATTACCO SNIPER");
         animator.SetInteger("AttackState", 1);
 
         ResetAttackDelay();
@@ -119,7 +140,11 @@ public class SniperEnemyController : EnemyRobotController
             aimLocked = true;
         }
 
-        if (elapsed < chargeTime) return;
+        if (elapsed < chargeTime)
+        {
+            UpdateShotLine();
+            return;
+        }
 
         FireShot();
 
@@ -132,38 +157,72 @@ public class SniperEnemyController : EnemyRobotController
         return PlayerTarget.position + Vector3.up * aimHeight;
     }
 
-    private void FireShot()
+    private Vector3 GetShotOrigin()
     {
-        Debug.Log("SPARO SNIPER");
-        animator.SetInteger("AttackState", 2);
-
-        Vector3 origin = muzzle != null
+        return muzzle != null
             ? muzzle.position
             : transform.position + Vector3.up * shotOriginHeight;
+    }
+
+    // Segue il raggio del colpo: parte dalla bocca di fuoco verso il PG, finché la mira non si blocca
+    // (freeze prima dello sparo), poi verso il punto bloccato. Si ferma sul primo layer colpito dal raycast.
+    private void UpdateShotLine()
+    {
+        Vector3 origin = GetShotOrigin();
+        Vector3 target = aimLocked ? lockedAimPoint : GetAimPoint();
+        Vector3 direction = (target - origin).normalized;
+
+        TraceShot(origin, direction, out Vector3 end, out _);
+        shotLine.Show(origin, end);
+    }
+
+    // Primo bersaglio colpito dal raggio, esclusi i collider del robot stesso.
+    private bool TraceShot(Vector3 origin, Vector3 direction, out Vector3 end, out RaycastHit closestHit)
+    {
+        float range = Profile.attackRange;
+
+        end = origin + direction * range;
+        closestHit = default;
+
+        int count = Physics.RaycastNonAlloc(origin, direction, shotBuffer, range, hitMask, QueryTriggerInteraction.Ignore);
+
+        bool found = false;
+        float closestDistance = float.MaxValue;
+
+        for (int i = 0; i < count; i++)
+        {
+            RaycastHit hit = shotBuffer[i];
+
+            if (hit.collider.transform.IsChildOf(transform)) continue;
+            if (hit.distance >= closestDistance) continue;
+
+            closestDistance = hit.distance;
+            closestHit = hit;
+            end = hit.point;
+            found = true;
+        }
+
+        return found;
+    }
+
+    private void FireShot()
+    {
+        animator.SetInteger("AttackState", 2);
+
+        Vector3 origin = GetShotOrigin();
 
         Vector3 target = aimLocked ? lockedAimPoint : GetAimPoint();
         Vector3 direction = (target - origin).normalized;
-        float range = Profile.attackRange;
 
-        Vector3 end = origin + direction * range;
-
-        RaycastHit[] hits = Physics.RaycastAll(origin, direction, range, hitMask, QueryTriggerInteraction.Ignore);
-        Array.Sort(hits, (a, b) => a.distance.CompareTo(b.distance));
-
-        foreach (RaycastHit hit in hits)
+        if (TraceShot(origin, direction, out Vector3 end, out RaycastHit hit))
         {
-            if (hit.collider.transform.IsChildOf(transform)) continue;
-
-            end = hit.point;
-
             IDamageable damageable = hit.collider.GetComponentInParent<IDamageable>();
             damageable?.TakeDamage(Profile.damage, direction, Profile.knockbackDistance, gameObject);
-            break;
         }
 
-        StartCoroutine(ResetAttackAnimation());
+        shotLine.Fire(origin, end);
 
-        Debug.DrawLine(origin, end, Color.red, 0.15f);
+        StartCoroutine(ResetAttackAnimation());
     }
 
     private IEnumerator ResetAttackAnimation()

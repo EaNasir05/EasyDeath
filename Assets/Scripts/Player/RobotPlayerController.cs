@@ -23,6 +23,8 @@ public class RobotPlayerController : MonoBehaviour
     [SerializeField] private MeleeHitbox meleeHitbox;
     [SerializeField] private MeleeAttackAnimation meleeAnimation;
     [SerializeField] private Animator animator;
+    [Tooltip("Linea del colpo mostrata durante la carica dell'attacco ranged. Se vuoto viene cercata tra i figli o creata.")]
+    [SerializeField] private ShotLineVfx shotLine;
     private readonly int SpeedHash = Animator.StringToHash("Speed");
 
     [Header("Robot")]
@@ -82,6 +84,7 @@ public class RobotPlayerController : MonoBehaviour
 
     private AttackState attackState = AttackState.Ready;
     private Coroutine attackRoutine;
+    private bool chargingShot;
 
     private void Awake()
     {
@@ -91,6 +94,8 @@ public class RobotPlayerController : MonoBehaviour
         if (meleeHitbox == null) meleeHitbox = GetComponentInChildren<MeleeHitbox>();
         if (meleeAnimation == null) meleeAnimation = GetComponentInChildren<MeleeAttackAnimation>();
         if (animator == null) animator = GetComponentInChildren<Animator>();
+        if (shotLine == null) shotLine = GetComponentInChildren<ShotLineVfx>(true);
+        if (shotLine == null) shotLine = ShotLineVfx.CreateDefault(transform);
         yaw = cameraPivot != null ? cameraPivot.eulerAngles.y : transform.eulerAngles.y;
         if (cameraPivot != null)
         {
@@ -232,6 +237,7 @@ public class RobotPlayerController : MonoBehaviour
     private void LateUpdate()
     {
         HandleLook();
+        UpdateChargeLine();
     }
 
     private void HandleMovement()
@@ -407,7 +413,11 @@ public class RobotPlayerController : MonoBehaviour
                 animator.SetInteger("AttackState", 1);
             }
             attackState = AttackState.Windup;
+
+            // Durante la carica la linea del colpo viene aggiornata ogni frame (UpdateChargeLine).
+            chargingShot = profile.attackKind == AttackKind.ChargedRanged;
             yield return new WaitForSeconds(profile.windupTime);
+            chargingShot = false;
         }
 
         switch (profile.attackKind)
@@ -438,6 +448,9 @@ public class RobotPlayerController : MonoBehaviour
         if (attackRoutine != null) StopCoroutine(attackRoutine);
         attackRoutine = null;
         attackState = AttackState.Ready;
+
+        chargingShot = false;
+        if (shotLine != null) shotLine.Hide();
 
         if (meleeAnimation != null) meleeAnimation.Cancel();
         if (meleeHitbox != null) meleeHitbox.Deactivate();
@@ -522,6 +535,26 @@ public class RobotPlayerController : MonoBehaviour
         return direction;
     }
 
+    // Punto in cui terminerebbe il raycast dell'attacco ranged: si ferma sul primo layer colpito da hitMask.
+    private void GetShotLine(RobotProfile profile, out Vector3 origin, out Vector3 end)
+    {
+        origin = GetShotOrigin();
+        Vector3 direction = GetShotDirection(profile, origin, 0f);
+
+        end = origin + direction * profile.attackRange;
+        if (Physics.Raycast(origin, direction, out RaycastHit hit, profile.attackRange, hitMask, QueryTriggerInteraction.Ignore))
+            end = hit.point;
+    }
+
+    // In LateUpdate, dopo l'aggiornamento della visuale, così la linea segue la mira del frame corrente.
+    private void UpdateChargeLine()
+    {
+        if (!chargingShot || shotLine == null) return;
+
+        GetShotLine(currentProfile, out Vector3 origin, out Vector3 end);
+        shotLine.Show(origin, end);
+    }
+
     private IEnumerator UpdateAttackAnimation()
     {
         animator.SetInteger("AttackState", 2);
@@ -546,6 +579,8 @@ public class RobotPlayerController : MonoBehaviour
             IDamageable damageable = hit.collider.GetComponentInParent<IDamageable>();
             damageable?.TakeDamage(profile.damage, direction, profile.knockbackDistance, gameObject);
         }
+
+        if (shotLine != null) shotLine.Fire(origin, end);
 
         Debug.DrawLine(origin, end, Color.red, 0.15f);
     }
