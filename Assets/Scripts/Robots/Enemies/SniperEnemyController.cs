@@ -47,8 +47,6 @@ public class SniperEnemyController : EnemyRobotController
     protected override void Awake()
     {
         base.Awake();
-
-        // Cerca la linea tra i figli o ne crea una.
         shotLine = ShotLine;
     }
 
@@ -69,7 +67,6 @@ public class SniperEnemyController : EnemyRobotController
 
         if (shotLine != null) shotLine.Hide();
 
-        // Le coroutine sono state fermate: l'animazione non deve restare in carica o in sparo.
         if (animator != null)
             animator.SetInteger("AttackState", 0);
     }
@@ -130,6 +127,8 @@ public class SniperEnemyController : EnemyRobotController
         feedbackSent = false;
         animator.SetInteger("AttackState", 1);
 
+        //FEEDBACK CARICA ATTACCO
+
         ResetAttackDelay();
         StopMoving();
     }
@@ -142,7 +141,7 @@ public class SniperEnemyController : EnemyRobotController
         if (!feedbackSent && elapsed >= chargeTime - feedbackTime)
         {
             feedbackSent = true;
-            Debug.Log("FEEDBACK SHOOT");
+            //FEEDBACK INIZIO ATTACCO
         }
 
         if (!aimLocked && elapsed >= chargeTime - aimLockTime)
@@ -175,8 +174,6 @@ public class SniperEnemyController : EnemyRobotController
             : transform.position + Vector3.up * shotOriginHeight;
     }
 
-    // Segue il raggio del colpo: parte dalla bocca di fuoco verso il PG, finché la mira non si blocca
-    // (freeze prima dello sparo), poi verso il punto bloccato. Si ferma sul primo layer colpito dal raycast.
     private void UpdateShotLine()
     {
         Vector3 origin = GetShotOrigin();
@@ -187,7 +184,6 @@ public class SniperEnemyController : EnemyRobotController
         shotLine.Show(origin, end);
     }
 
-    // Primo bersaglio colpito dal raggio, esclusi i collider del robot stesso.
     private bool TraceShot(Vector3 origin, Vector3 direction, out Vector3 end, out RaycastHit closestHit)
     {
         float range = Profile.attackRange;
@@ -231,17 +227,17 @@ public class SniperEnemyController : EnemyRobotController
             damageable?.TakeDamage(Profile.damage, direction, Profile.knockbackDistance, gameObject);
         }
 
+        //FEEDBACK COLPO RANGED
         shotLine.Fire(origin, end);
 
         StartCoroutine(ResetAttackAnimation());
-
-        Debug.DrawLine(origin, end, Color.red, 0.15f);
     }
 
     private IEnumerator ResetAttackAnimation()
     {
         yield return new WaitForSeconds(0.15f);
         animator.SetInteger("AttackState", 0);
+        //FEEDBACK COOLDOWN ATTACCO
     }
 
     private void EnterFallback()

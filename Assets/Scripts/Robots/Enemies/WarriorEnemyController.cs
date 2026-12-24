@@ -78,28 +78,6 @@ public class WarriorEnemyController : EnemyRobotController
             state = State.Chase;
     }
 
-    /*private void UpdateChase()
-    {
-        if (TryGetRequiredJump(out JumpKind jump) &&
-            Time.time - lastJumpTime >= jumpCooldown)
-        {
-            EnterJump(jump);
-            return;
-        }
-
-        if (IsPlayerInEnemyAttackRange())
-        {
-            StopMoving();
-
-            if (CanStartMeleeAttack)
-                EnterAttack();
-
-            return;
-        }
-
-        MoveToFreePoint();
-    }*/
-
     private void UpdateChase()
     {
         bool inRange = IsPlayerInEnemyAttackRange();

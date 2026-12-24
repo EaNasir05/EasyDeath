@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::RobotsList
   robots:
   - type: 0
-    prefab: {fileID: 0}
+    prefab: {fileID: 4305021817783300894, guid: 59373bd39bed4014d97a287fd68260db, type: 3}
     maxHitPoints: 100
     moveSpeed: 5
     damage: 40
@@ -41,7 +41,7 @@ MonoBehaviour:
     projectilePrefab: {fileID: 0}
     projectileSpeed: 0
   - type: 2
-    prefab: {fileID: 0}
+    prefab: {fileID: 1328343227514660729, guid: b2feca31e203ddf4d827fec2e05a25c3, type: 3}
     maxHitPoints: 200
     moveSpeed: 4
     damage: 50
@@ -68,9 +68,9 @@ MonoBehaviour:
     projectilePrefab: {fileID: 0}
     projectileSpeed: 0
   - type: 1
-    prefab: {fileID: 0}
+    prefab: {fileID: 4919671339716841149, guid: a90c83f6908a7ec4aa72d173fc20c5e0, type: 3}
     maxHitPoints: 120
-    moveSpeed: 3
+    moveSpeed: 4
     damage: 80
     knockbackDistance: 0
     canJump: 0

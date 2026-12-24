@@ -24,7 +24,6 @@ public class RobotPlayerController : MonoBehaviour, IDamageable
     [SerializeField] private MeleeHitbox meleeHitbox;
     [SerializeField] private MeleeAttackAnimation meleeAnimation;
     [SerializeField] private Animator animator;
-    [Tooltip("Linea del colpo mostrata durante la carica dell'attacco ranged. Se vuoto viene cercata tra i figli o creata.")]
     [SerializeField] private ShotLineVfx shotLine;
     private readonly int SpeedHash = Animator.StringToHash("Speed");
 
@@ -56,14 +55,13 @@ public class RobotPlayerController : MonoBehaviour, IDamageable
     [SerializeField] private int maxLives = 3;
 
     [Header("Possession")]
-    [Tooltip("Camera Cinemachine che segue il PG: durante il cambio di PG si sposta verso il nuovo cameraPivot.")]
     [SerializeField] private CinemachineCamera cinemachineCamera;
+    [SerializeField] private float possessionDelay = 0.5f;
     [SerializeField] private float cameraTransitionDuration = 1f;
     [SerializeField] private string playerLayerName = "Player";
     [SerializeField] private string playerTag = "Player";
     [SerializeField] private string enemyLayerName = "Enemy";
     [SerializeField] private string enemyTag = "Enemy";
-    [Tooltip("Padre dei robot rilasciati dal PG. Vuoto = radice della scena.")]
     [SerializeField] private Transform enemiesRoot;
 
     public RobotType CurrentRobotType => currentRobotType;
@@ -150,6 +148,7 @@ public class RobotPlayerController : MonoBehaviour, IDamageable
             aimCamera = Camera.main;
 
         InitializePlayerStats();
+        //FEEDBACK SPAWN
     }
 
     private void OnEnable()
@@ -282,8 +281,6 @@ public class RobotPlayerController : MonoBehaviour, IDamageable
         UpdateMeleeRecovery();
     }
 
-    // Attacchi in mischia: come per i nemici, il recovery si misura dalla fine dell'attacco (EndAttack).
-    // Con attackRoutine attivo il recovery è quello a coroutine dei robot a distanza.
     private void UpdateMeleeRecovery()
     {
         if (attackState != AttackState.Recovery || attackRoutine != null) return;
@@ -300,7 +297,6 @@ public class RobotPlayerController : MonoBehaviour, IDamageable
 
     private void HandleMovement()
     {
-        // Con i comandi bloccati il PG non riceve input, ma continua a subire la gravità.
         Vector2 input = inputBlocked ? Vector2.zero : moveInput;
         animator.SetFloat(SpeedHash, Math.Abs(input.x) + Math.Abs(input.y));
 
@@ -421,6 +417,7 @@ public class RobotPlayerController : MonoBehaviour, IDamageable
         if (!currentProfile.canJump || !controller.isGrounded) return;
         verticalVelocity = Mathf.Sqrt(jumpHeight * -2f * gravity);
         isJumping = true;
+        //FEEDBACK SALTO
         animator.SetTrigger("Jump");
 
         if (lastMoveDirection.sqrMagnitude > 0.01f)
@@ -443,7 +440,7 @@ public class RobotPlayerController : MonoBehaviour, IDamageable
     {
         if (isAiming == value) return;
 
-        //SFX di inizio/fine mira
+        //SFX INIZIO/FINE MIRA
         isAiming = value;
         AimChanged?.Invoke(value);
     }
@@ -474,7 +471,6 @@ public class RobotPlayerController : MonoBehaviour, IDamageable
             }
             attackState = AttackState.Windup;
 
-            // Durante la carica la linea del colpo viene aggiornata ogni frame (UpdateChargeLine).
             chargingShot = profile.attackKind == AttackKind.ChargedRanged;
             yield return new WaitForSeconds(profile.windupTime);
             chargingShot = false;
@@ -595,7 +591,6 @@ public class RobotPlayerController : MonoBehaviour, IDamageable
         return direction;
     }
 
-    // Punto in cui terminerebbe il raycast dell'attacco ranged: si ferma sul primo layer colpito da hitMask.
     private void GetShotLine(RobotProfile profile, out Vector3 origin, out Vector3 end)
     {
         origin = GetShotOrigin();
@@ -606,7 +601,6 @@ public class RobotPlayerController : MonoBehaviour, IDamageable
             end = hit.point;
     }
 
-    // In LateUpdate, dopo l'aggiornamento della visuale, così la linea segue la mira del frame corrente.
     private void UpdateChargeLine()
     {
         if (!chargingShot || shotLine == null) return;
@@ -640,9 +634,8 @@ public class RobotPlayerController : MonoBehaviour, IDamageable
             damageable?.TakeDamage(profile.damage, direction, profile.knockbackDistance, gameObject);
         }
 
+        //FEEDBACK COLPO RANGED
         if (shotLine != null) shotLine.Fire(origin, end);
-
-        Debug.DrawLine(origin, end, Color.red, 0.15f);
     }
 
     private void FireProjectile(RobotProfile profile)
@@ -670,7 +663,7 @@ public class RobotPlayerController : MonoBehaviour, IDamageable
     }
 
     #endregion
-    #region Hit points and lives
+    #region Health
 
     private void InitializePlayerStats()
     {
@@ -683,7 +676,6 @@ public class RobotPlayerController : MonoBehaviour, IDamageable
         RestoreHitPoints();
     }
 
-    // Punti ferita del PG = punti ferita del profilo del robot x moltiplicatore del robot.
     private void RestoreHitPoints()
     {
         float multiplier = currentRobot != null ? currentRobot.PlayerParameters.hitPointsMultiplier : 1f;
@@ -702,11 +694,11 @@ public class RobotPlayerController : MonoBehaviour, IDamageable
         aimLookSensitivityMultiplier = parameters.aimLookSensitivityMultiplier;
     }
 
-    // Il danno al PG arriva qui tramite l'EnemyRobotController del robot controllato.
-    // source è il GameObject di chi ha colpito: il suo robot diventerà il nuovo PG.
     public void TakeDamage(float amount, Vector3 knockbackDirection, float knockbackDistance, GameObject source)
     {
         if (isTransitioning || isGameOver) return;
+
+        //FEEDBACK DANNI SUBITI
 
         currentHitPoints = Mathf.Max(0f, currentHitPoints - amount);
         HitPointsChanged?.Invoke(currentHitPoints, maxHitPoints);
@@ -725,7 +717,6 @@ public class RobotPlayerController : MonoBehaviour, IDamageable
         LivesChanged?.Invoke(currentLives, maxLives);
         Debug.Log($"[Player] Vita persa. Vite rimaste: {currentLives}/{maxLives}");
 
-        // Va scelto prima di OnPlayerDeath: da quel momento i nemici si fermano e escono dall'elenco degli attivi.
         EnemyRobotController next = currentLives > 0 ? ResolveNextRobot(killer) : null;
 
         CancelAttack();
@@ -736,13 +727,13 @@ public class RobotPlayerController : MonoBehaviour, IDamageable
         if (currentLives <= 0)
         {
             isGameOver = true;
+            //FEEDBACK GAME OVER
             Debug.Log("[Player] GAME OVER");
             return;
         }
 
         if (next == null || currentRobot == null)
         {
-            // Nessun robot a cui passare il controllo: si resta nel robot attuale con i punti ferita ripristinati.
             Debug.LogWarning("[Player] Nessun nemico disponibile per il cambio di PG.", this);
             RestoreHitPoints();
             isTransitioning = false;
@@ -751,6 +742,7 @@ public class RobotPlayerController : MonoBehaviour, IDamageable
             return;
         }
 
+        //FEEDBACK VITA PERSA
         StartCoroutine(PossessRoutine(next));
     }
 
@@ -769,8 +761,7 @@ public class RobotPlayerController : MonoBehaviour, IDamageable
 
     private IEnumerator PossessRoutine(EnemyRobotController next)
     {
-        // Un frame di attesa: il danno è stato inflitto dentro un callback fisico, non conviene cambiare gerarchia lì.
-        yield return null;
+        yield return new WaitForSeconds(possessionDelay);
 
         Vector3 cameraStartPosition = cameraPivot != null ? cameraPivot.position : BodyTransform.position;
         Quaternion cameraStartRotation = cameraPivot != null ? cameraPivot.rotation : BodyTransform.rotation;
@@ -785,11 +776,9 @@ public class RobotPlayerController : MonoBehaviour, IDamageable
         isTransitioning = false;
         inputBlocked = false;
 
-        // Solo ora i nemici ricevono il nuovo bersaglio e riprendono a funzionare.
         OnPlayerRespawn?.Invoke(robotTransform);
     }
 
-    // Il vecchio PG torna un nemico: layer, tag, hitbox e componenti da nemico. I suoi punti ferita non sono cambiati.
     private void ReleaseRobot(EnemyRobotController robot)
     {
         UnsubscribeMeleeEvents();
@@ -803,7 +792,6 @@ public class RobotPlayerController : MonoBehaviour, IDamageable
         robot.BecomeEnemy();
     }
 
-    // Il nuovo PG: layer, tag, figlio di PLAYER, riferimenti, tipo di robot e statistiche.
     private void TakeControlOf(EnemyRobotController robot)
     {
         robot.BecomePlayerRobot();

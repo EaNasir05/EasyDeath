@@ -284,7 +284,7 @@ AnimatorState:
   m_MirrorParameterActive: 0
   m_CycleOffsetParameterActive: 0
   m_TimeParameterActive: 0
-  m_Motion: {fileID: 7400000, guid: 5c0fef81cfb06c3478a7853d0db727af, type: 2}
+  m_Motion: {fileID: 7400000, guid: 33cb159516220514a8bce51c2caee1cb, type: 2}
   m_Tag: 
   m_SpeedParameter: AttackSpeedMultiplier
   m_MirrorParameter: 
@@ -364,7 +364,7 @@ AnimatorState:
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_Name: RifleIdle
+  m_Name: SpearIdle
   m_Speed: 1
   m_CycleOffset: 0
   m_Transitions:
@@ -379,7 +379,7 @@ AnimatorState:
   m_MirrorParameterActive: 0
   m_CycleOffsetParameterActive: 0
   m_TimeParameterActive: 0
-  m_Motion: {fileID: 7400000, guid: c48acc75f876652408dc42a2db5514c8, type: 2}
+  m_Motion: {fileID: 7400000, guid: 93eb7b21b5a80ed4b99086599e63216c, type: 2}
   m_Tag: 
   m_SpeedParameter: 
   m_MirrorParameter: 
@@ -417,8 +417,8 @@ AnimatorState:
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_Name: RifleSprint
-  m_Speed: 1
+  m_Name: SpearSprint
+  m_Speed: 1.5
   m_CycleOffset: 0
   m_Transitions:
   - {fileID: 708331213057797706}
@@ -432,7 +432,7 @@ AnimatorState:
   m_MirrorParameterActive: 0
   m_CycleOffsetParameterActive: 0
   m_TimeParameterActive: 0
-  m_Motion: {fileID: 7400000, guid: 3e64b8fef46e73f4381a517385442780, type: 2}
+  m_Motion: {fileID: 7400000, guid: a041eb8cd5e789a4c87ad1f8e0174718, type: 2}
   m_Tag: 
   m_SpeedParameter: RunSpeedMultiplier
   m_MirrorParameter: 
@@ -494,8 +494,8 @@ AnimatorState:
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_Name: RifleRun
-  m_Speed: 1
+  m_Name: SpearRun
+  m_Speed: 1.5
   m_CycleOffset: 0
   m_Transitions:
   - {fileID: -5742953721589353201}
@@ -510,7 +510,7 @@ AnimatorState:
   m_MirrorParameterActive: 0
   m_CycleOffsetParameterActive: 0
   m_TimeParameterActive: 0
-  m_Motion: {fileID: 7400000, guid: 59dd8632ded589947be1c896f28ab549, type: 2}
+  m_Motion: {fileID: 7400000, guid: 1c6e67fcb887e4d44a81cd3e8aebc6f4, type: 2}
   m_Tag: 
   m_SpeedParameter: RunSpeedMultiplier
   m_MirrorParameter: 

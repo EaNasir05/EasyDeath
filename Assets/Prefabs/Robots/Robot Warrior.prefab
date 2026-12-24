@@ -135,6 +135,7 @@ MonoBehaviour:
     flyVerticalSpeed: 4
     attackOriginHeight: 0.5
     aimLookSensitivityMultiplier: 0.6
+    deathVfx: {fileID: 0}
   speedScale: 1
   rotationSpeed: 720
   repathInterval: 0.25
@@ -685,43 +686,43 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 2292456679559584610, guid: 59de635ab45a9784fb7bdd766968147e, type: 3}
       propertyPath: m_LocalPosition.x
-      value: 0.09157797
+      value: -0.16
       objectReference: {fileID: 0}
     - target: {fileID: 2292456679559584610, guid: 59de635ab45a9784fb7bdd766968147e, type: 3}
       propertyPath: m_LocalPosition.y
-      value: 0.50920343
+      value: 0.14
       objectReference: {fileID: 0}
     - target: {fileID: 2292456679559584610, guid: 59de635ab45a9784fb7bdd766968147e, type: 3}
       propertyPath: m_LocalPosition.z
-      value: 0.08619946
+      value: -0.02
       objectReference: {fileID: 0}
     - target: {fileID: 2292456679559584610, guid: 59de635ab45a9784fb7bdd766968147e, type: 3}
       propertyPath: m_LocalRotation.w
-      value: 0.80175066
+      value: 0.92426366
       objectReference: {fileID: 0}
     - target: {fileID: 2292456679559584610, guid: 59de635ab45a9784fb7bdd766968147e, type: 3}
       propertyPath: m_LocalRotation.x
-      value: 0.09004632
+      value: -0.2647452
       objectReference: {fileID: 0}
     - target: {fileID: 2292456679559584610, guid: 59de635ab45a9784fb7bdd766968147e, type: 3}
       propertyPath: m_LocalRotation.y
-      value: -0.17938304
+      value: 0.16539846
       objectReference: {fileID: 0}
     - target: {fileID: 2292456679559584610, guid: 59de635ab45a9784fb7bdd766968147e, type: 3}
       propertyPath: m_LocalRotation.z
-      value: -0.56294703
+      value: -0.21974996
       objectReference: {fileID: 0}
     - target: {fileID: 2292456679559584610, guid: 59de635ab45a9784fb7bdd766968147e, type: 3}
       propertyPath: m_LocalEulerAnglesHint.x
-      value: 83.94
+      value: 204.626
       objectReference: {fileID: 0}
     - target: {fileID: 2292456679559584610, guid: 59de635ab45a9784fb7bdd766968147e, type: 3}
       propertyPath: m_LocalEulerAnglesHint.y
-      value: 84.862
+      value: 207.66699
       objectReference: {fileID: 0}
     - target: {fileID: 2292456679559584610, guid: 59de635ab45a9784fb7bdd766968147e, type: 3}
       propertyPath: m_LocalEulerAnglesHint.z
-      value: 81.893
+      value: 147.09799
       objectReference: {fileID: 0}
     - target: {fileID: 4065940355048687184, guid: 59de635ab45a9784fb7bdd766968147e, type: 3}
       propertyPath: m_Name

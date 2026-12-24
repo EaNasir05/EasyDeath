@@ -473,7 +473,7 @@ MonoBehaviour:
   playerTag: Player
   enemyLayerName: Enemy
   enemyTag: Enemy
-  enemiesRoot: {fileID: 57993828}
+  enemiesRoot: {fileID: 0}
 --- !u!114 &57993832
 MonoBehaviour:
   m_ObjectHideFlags: 0

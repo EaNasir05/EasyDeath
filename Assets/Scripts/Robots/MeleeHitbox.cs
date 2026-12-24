@@ -4,7 +4,6 @@ using UnityEngine;
 [RequireComponent(typeof(Collider), typeof(Rigidbody))]
 public class MeleeHitbox : MonoBehaviour
 {
-    [Tooltip("Layer dei bersagli: Enemy per la hitbox del PG, Player per quella dei nemici.")]
     [SerializeField] private LayerMask targetLayers = ~0;
 
     private Collider area;

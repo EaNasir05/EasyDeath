@@ -264,7 +264,7 @@ MonoBehaviour:
   slotSpacing: 1
   navSampleDistance: 1
   logAttackRange: 0
-  attackDelayRange: {x: 0, y: 0.1}
+  attackDelayRange: {x: 0, y: 0}
   delaysVsFighter:
   - weight: 30
     delayRange: {x: 0, y: 0.15}

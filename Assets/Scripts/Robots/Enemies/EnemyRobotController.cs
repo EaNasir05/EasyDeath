@@ -6,7 +6,6 @@ using UnityEngine.AI;
 using UnityEngine.Serialization;
 using Random = UnityEngine.Random;
 
-// Parametri che il PG riceve da questo robot quando se ne impossessa.
 [Serializable]
 public class PlayerRobotParameters
 {
@@ -94,7 +93,6 @@ public abstract class EnemyRobotController : MonoBehaviour, IDamageable
     public bool IsDead => isDead;
     public bool IsPlayerControlled => isPlayerControlled;
 
-    // Dati che il PG legge quando se ne impossessa.
     public RobotType Kind => EnemyType;
     public Transform CameraPivot => cameraPivot;
     public Transform Muzzle => muzzle;
@@ -103,7 +101,6 @@ public abstract class EnemyRobotController : MonoBehaviour, IDamageable
     public Animator RobotAnimator => animator;
     public CharacterController CharacterController => characterController;
     public PlayerRobotParameters PlayerParameters => playerParameters;
-
     public ShotLineVfx ShotLine
     {
         get
@@ -185,6 +182,11 @@ public abstract class EnemyRobotController : MonoBehaviour, IDamageable
         ClaimedPoint = transform.position;
     }
 
+    private void Start()
+    {
+        //FEEDBACK SPAWN
+    }
+
     protected virtual void OnDestroy()
     {
         if (player == null) return;
@@ -236,6 +238,8 @@ public abstract class EnemyRobotController : MonoBehaviour, IDamageable
         if (animator != null)
             animator.SetFloat(SpeedHash, 0f);
     }
+
+    #region Updates and Delays
 
     protected virtual void Update()
     {
@@ -312,6 +316,9 @@ public abstract class EnemyRobotController : MonoBehaviour, IDamageable
         }
     }
 
+    #endregion
+    #region Movement
+
     protected bool IsPlayerInEnemyAttackRange()
     {
         if (player == null || PlayerTarget == null || Profile == null) return false;
@@ -344,8 +351,6 @@ public abstract class EnemyRobotController : MonoBehaviour, IDamageable
         Vector3 destination = default;
         bool found = false;
 
-        // Punto alla distanza d'attacco dal PG, dal lato in cui si trova già il nemico.
-        // Se è occupato da un altro nemico o fuori dal NavMesh si ruota attorno al PG.
         for (int i = 0; i < slotSamples && !found; i++)
         {
             float angle = i == 0 ? 0f : ((i + 1) / 2) * angleStep * (i % 2 == 1 ? 1f : -1f);
@@ -362,8 +367,6 @@ public abstract class EnemyRobotController : MonoBehaviour, IDamageable
 
         if (!found)
         {
-            // Nessun punto libero: vado verso la posizione del PG proiettata sul NavMesh.
-            // Se il PG è fuori dal NavMesh tengo l'ultima destinazione invece di restare fermo.
             if (!NavMesh.SamplePosition(playerPosition, out NavMeshHit playerHit, navSampleDistance * 2f, NavMesh.AllAreas))
                 return;
 
@@ -374,8 +377,6 @@ public abstract class EnemyRobotController : MonoBehaviour, IDamageable
         Agent.SetDestination(destination);
     }
 
-    // Si allontana dal PG: sceglie, davanti a sé e ai lati, il punto sul NavMesh più lontano dal PG.
-    // Restituisce false se non esiste nessun punto che aumenti la distanza (angolo, muro, burrone).
     protected bool MoveAwayFromPlayer(float stepDistance)
     {
         if (player == null || PlayerTarget == null) return false;
@@ -444,10 +445,48 @@ public abstract class EnemyRobotController : MonoBehaviour, IDamageable
         return false;
     }
 
+    private bool IsClaimedByOthers(Vector3 point)
+    {
+        foreach (EnemyRobotController other in ActiveEnemies)
+        {
+            if (other == this) continue;
+
+            if ((other.ClaimedPoint - point).sqrMagnitude <
+                slotSpacing * slotSpacing)
+                return true;
+        }
+
+        return false;
+    }
+
+    public static EnemyRobotController FindNearest(Vector3 position, EnemyRobotController exclude = null)
+    {
+        EnemyRobotController best = null;
+        float bestSqrDistance = float.MaxValue;
+
+        foreach (EnemyRobotController enemy in ActiveEnemies)
+        {
+            if (enemy == exclude || enemy.isDead || enemy.isPlayerControlled) continue;
+
+            float sqrDistance = (enemy.transform.position - position).sqrMagnitude;
+            if (sqrDistance >= bestSqrDistance) continue;
+
+            best = enemy;
+            bestSqrDistance = sqrDistance;
+        }
+
+        return best;
+    }
+
+    #endregion
+    #region Attack
+
     protected bool BeginMeleeAttack()
     {
         if (meleeHitbox == null || meleeAnimation == null || meleeAttackActive)
             return false;
+
+        //FEEDBACK INIZIO ATTACCO
 
         meleeAttackActive = true;
         ResetAttackDelay();
@@ -511,6 +550,9 @@ public abstract class EnemyRobotController : MonoBehaviour, IDamageable
         MeleeAttackFinished?.Invoke();
     }
 
+    #endregion
+    #region Jump
+
     protected void StartJump(
         JumpKind kind,
         JumpDelayOption[] delays,
@@ -519,6 +561,7 @@ public abstract class EnemyRobotController : MonoBehaviour, IDamageable
         float sampleDistance,
         Action<bool> onCompleted)
     {
+        //FEEDBACK SALTO
         IsJumping = true;
         ResetAttackDelay();
 
@@ -594,8 +637,6 @@ public abstract class EnemyRobotController : MonoBehaviour, IDamageable
         }
         finally
         {
-            // Eseguito sempre, anche se la coroutine viene interrotta: l'agente non deve restare spento
-            // né fuori dal NavMesh, altrimenti il nemico resterebbe fermo per tutta la partita.
             if (agentDisabled && Agent != null)
             {
                 Agent.enabled = true;
@@ -715,41 +756,8 @@ public abstract class EnemyRobotController : MonoBehaviour, IDamageable
         return false;
     }
 
-    private bool IsClaimedByOthers(Vector3 point)
-    {
-        foreach (EnemyRobotController other in ActiveEnemies)
-        {
-            if (other == this) continue;
-
-            if ((other.ClaimedPoint - point).sqrMagnitude <
-                slotSpacing * slotSpacing)
-                return true;
-        }
-
-        return false;
-    }
-
-    // Robot vivo più vicino alla posizione data, tra quelli attivi.
-    public static EnemyRobotController FindNearest(Vector3 position, EnemyRobotController exclude = null)
-    {
-        EnemyRobotController best = null;
-        float bestSqrDistance = float.MaxValue;
-
-        foreach (EnemyRobotController enemy in ActiveEnemies)
-        {
-            if (enemy == exclude || enemy.isDead || enemy.isPlayerControlled) continue;
-
-            float sqrDistance = (enemy.transform.position - position).sqrMagnitude;
-            if (sqrDistance >= bestSqrDistance) continue;
-
-            best = enemy;
-            bestSqrDistance = sqrDistance;
-        }
-
-        return best;
-    }
-
-    #region Damage and death
+    #endregion
+    #region Health
 
     public void TakeDamage(
         float amount,
@@ -757,7 +765,6 @@ public abstract class EnemyRobotController : MonoBehaviour, IDamageable
         float knockbackDistance,
         GameObject source)
     {
-        // Se questo robot è il PG, il danno non lo subisce il robot ma il player.
         if (isPlayerControlled)
         {
             if (player != null)
@@ -767,6 +774,8 @@ public abstract class EnemyRobotController : MonoBehaviour, IDamageable
         }
 
         if (isDead) return;
+
+        //FEEDBACK DANNI SUBITI
 
         currentHitPoints -= amount;
 
@@ -779,22 +788,21 @@ public abstract class EnemyRobotController : MonoBehaviour, IDamageable
         isDead = true;
         currentHitPoints = 0f;
 
-        // Disabilitare il componente ferma Update (quindi IA e attacchi) e, tramite OnDisable,
-        // coroutine, animazione d'attacco e hitbox.
         enabled = false;
         StopMoving();
 
         if (capsule != null) capsule.enabled = false;
         if (Agent != null) Agent.enabled = false;
 
+        //FEEDBACK MORTE
+
         if (animator != null)
             animator.SetTrigger(DeadHash);
     }
 
     #endregion
-    #region Player possession
+    #region Possession
 
-    // Il PG prende il controllo di questo robot: l'IA si ferma e il robot usa il CharacterController.
     public void BecomePlayerRobot()
     {
         isPlayerControlled = true;
@@ -808,8 +816,6 @@ public abstract class EnemyRobotController : MonoBehaviour, IDamageable
         if (characterController != null) characterController.enabled = true;
     }
 
-    // Il PG lascia questo robot, che torna a essere un nemico con i punti ferita che aveva prima.
-    // L'IA riparte quando il player rinasce (OnPlayerRespawn), non subito.
     public void BecomeEnemy()
     {
         isPlayerControlled = false;
