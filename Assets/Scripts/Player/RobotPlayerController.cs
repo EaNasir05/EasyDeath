@@ -25,6 +25,9 @@ public class RobotPlayerController : MonoBehaviour, IDamageable
     [SerializeField] private MeleeAttackAnimation meleeAnimation;
     [SerializeField] private Animator animator;
     [SerializeField] private ShotLineVfx shotLine;
+    [SerializeField] private GameObject attackVfx;
+    [SerializeField] private GameObject deathVfx;
+    [SerializeField] private GameObject jumpVfx;
     private readonly int SpeedHash = Animator.StringToHash("Speed");
 
     [Header("Robot")]
@@ -418,6 +421,8 @@ public class RobotPlayerController : MonoBehaviour, IDamageable
         verticalVelocity = Mathf.Sqrt(jumpHeight * -2f * gravity);
         isJumping = true;
         //FEEDBACK SALTO
+        if (jumpVfx != null)
+            jumpVfx.SetActive(true);
         animator.SetTrigger("Jump");
 
         if (lastMoveDirection.sqrMagnitude > 0.01f)
@@ -471,6 +476,8 @@ public class RobotPlayerController : MonoBehaviour, IDamageable
             }
             attackState = AttackState.Windup;
 
+            //FEEDBACK CARICA ATTACCO RANGED
+
             chargingShot = profile.attackKind == AttackKind.ChargedRanged;
             yield return new WaitForSeconds(profile.windupTime);
             chargingShot = false;
@@ -522,6 +529,9 @@ public class RobotPlayerController : MonoBehaviour, IDamageable
 
         if (!meleeAnimation.CanAttack(profile.recoveryTime)) return;
 
+        //FEEDBACK ATTACCO MELEE
+        if (attackVfx != null) attackVfx.SetActive(true);
+
         attackState = AttackState.Windup;
         meleeHitbox.Configure(gameObject, profile.damage, profile.knockbackDistance, profile.attackKind == AttackKind.MeleeArea);
         meleeAnimation.PlayAttack();
@@ -562,6 +572,7 @@ public class RobotPlayerController : MonoBehaviour, IDamageable
 
         attackState = AttackState.Ready;
         attackRoutine = null;
+        //FEEDBACK FINE RECOVERY
     }
 
     private Vector3 GetShotOrigin()
@@ -634,8 +645,10 @@ public class RobotPlayerController : MonoBehaviour, IDamageable
             damageable?.TakeDamage(profile.damage, direction, profile.knockbackDistance, gameObject);
         }
 
-        //FEEDBACK COLPO RANGED
+        //FEEDBACK ATTACCO RANGED
+        if (attackVfx != null) attackVfx.SetActive(true);
         if (shotLine != null) shotLine.Fire(origin, end);
+        //FEEDBACK INIZIO RECOVERY
     }
 
     private void FireProjectile(RobotProfile profile)
@@ -728,6 +741,8 @@ public class RobotPlayerController : MonoBehaviour, IDamageable
         {
             isGameOver = true;
             //FEEDBACK GAME OVER
+            if (deathVfx != null)
+                deathVfx.SetActive(true);
             Debug.Log("[Player] GAME OVER");
             return;
         }
@@ -743,6 +758,9 @@ public class RobotPlayerController : MonoBehaviour, IDamageable
         }
 
         //FEEDBACK VITA PERSA
+        if (deathVfx != null)
+            deathVfx.SetActive(true);
+
         StartCoroutine(PossessRoutine(next));
     }
 
@@ -796,6 +814,12 @@ public class RobotPlayerController : MonoBehaviour, IDamageable
     {
         robot.BecomePlayerRobot();
 
+        if (deathVfx != null)
+        {
+            deathVfx.transform.parent = robot.transform;
+            deathVfx.transform.localPosition = Vector3.zero;
+        }
+
         SetLayerAndTag(robot.gameObject, playerLayer, playerTag);
         robot.transform.SetParent(transform, true);
 
@@ -811,6 +835,8 @@ public class RobotPlayerController : MonoBehaviour, IDamageable
         meleeAnimation = robot.MeleeAnim;
         animator = robot.RobotAnimator;
         shotLine = robot.ShotLine;
+        attackVfx = robot.AttackVFX;
+        jumpVfx = robot.AttackVFX;
         SubscribeMeleeEvents();
 
         jumpHeld = false;

@@ -37,6 +37,11 @@ public abstract class EnemyRobotController : MonoBehaviour, IDamageable
     [SerializeField] protected MeleeHitbox meleeHitbox;
     [SerializeField] protected MeleeAttackAnimation meleeAnimation;
     [SerializeField] protected Animator animator;
+    [SerializeField] protected GameObject attackWindupVfx;
+    [SerializeField] protected GameObject deathVfx;
+    [SerializeField] protected GameObject spawnVfx;
+    [SerializeField] protected GameObject jumpVfx;
+    [SerializeField] protected GameObject attackExeVfx;
     private static readonly int SpeedHash = Animator.StringToHash("Speed");
     private static readonly int JumpHash = Animator.StringToHash("Jump");
     private static readonly int DeadHash = Animator.StringToHash("Dead");
@@ -97,6 +102,8 @@ public abstract class EnemyRobotController : MonoBehaviour, IDamageable
     public Transform CameraPivot => cameraPivot;
     public Transform Muzzle => muzzle;
     public MeleeHitbox Hitbox => meleeHitbox;
+    public GameObject AttackVFX => attackExeVfx;
+    public GameObject JumpVFX => jumpVfx;
     public MeleeAttackAnimation MeleeAnim => meleeAnimation;
     public Animator RobotAnimator => animator;
     public CharacterController CharacterController => characterController;
@@ -185,6 +192,8 @@ public abstract class EnemyRobotController : MonoBehaviour, IDamageable
     private void Start()
     {
         //FEEDBACK SPAWN
+        if (spawnVfx != null)
+            spawnVfx.SetActive(true);
     }
 
     protected virtual void OnDestroy()
@@ -484,9 +493,11 @@ public abstract class EnemyRobotController : MonoBehaviour, IDamageable
     protected bool BeginMeleeAttack()
     {
         if (meleeHitbox == null || meleeAnimation == null || meleeAttackActive)
-            return false;
+            return false; 
 
         //FEEDBACK INIZIO ATTACCO
+        if (attackWindupVfx != null)
+            attackWindupVfx.SetActive(true);
 
         meleeAttackActive = true;
         ResetAttackDelay();
@@ -562,6 +573,8 @@ public abstract class EnemyRobotController : MonoBehaviour, IDamageable
         Action<bool> onCompleted)
     {
         //FEEDBACK SALTO
+        if (jumpVfx != null)
+            jumpVfx.SetActive(true);
         IsJumping = true;
         ResetAttackDelay();
 
@@ -795,6 +808,8 @@ public abstract class EnemyRobotController : MonoBehaviour, IDamageable
         if (Agent != null) Agent.enabled = false;
 
         //FEEDBACK MORTE
+        if (deathVfx != null)
+            deathVfx.SetActive(true);
 
         if (animator != null)
             animator.SetTrigger(DeadHash);

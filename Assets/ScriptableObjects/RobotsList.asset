@@ -30,7 +30,7 @@ MonoBehaviour:
     flyMaxHeight: 0
     flyClimbSpeed: 0
     attackKind: 1
-    attackRange: 1
+    attackRange: 1.25
     windupTime: 0.1
     recoveryTime: 0.35
     windupMoveMultiplier: 0.5
@@ -45,12 +45,12 @@ MonoBehaviour:
     maxHitPoints: 200
     moveSpeed: 4
     damage: 50
-    knockbackDistance: 0.5
+    knockbackDistance: 0
     canJump: 1
     canAim: 0
     canFly: 0
-    jumpLaunchMultiplier: 2.5
-    jumpLaunchDuration: 0.25
+    jumpLaunchMultiplier: 2
+    jumpLaunchDuration: 0.15
     jumpMoveMultiplier: 0.5
     flyHeight: 0
     flyMinHeight: 0
@@ -69,9 +69,9 @@ MonoBehaviour:
     projectileSpeed: 0
   - type: 1
     prefab: {fileID: 4919671339716841149, guid: a90c83f6908a7ec4aa72d173fc20c5e0, type: 3}
-    maxHitPoints: 120
-    moveSpeed: 4
-    damage: 80
+    maxHitPoints: 100
+    moveSpeed: 3
+    damage: 70
     knockbackDistance: 0
     canJump: 0
     canAim: 1

@@ -13,7 +13,6 @@ public class SniperEnemyController : EnemyRobotController
     [SerializeField] private float shotOriginHeight = 1.2f;
     [SerializeField] private float aimHeight = 1f;
     [SerializeField] private float aimLockTime = 0.35f;
-    [Tooltip("Secondi prima dello sparo in cui viene dato il feedback (una sola volta per attacco). Indipendente da aimLockTime.")]
     [SerializeField] private float feedbackTime = 0.5f;
     [SerializeField] private LayerMask hitMask = ~0;
 
@@ -142,6 +141,8 @@ public class SniperEnemyController : EnemyRobotController
         {
             feedbackSent = true;
             //FEEDBACK INIZIO ATTACCO
+            if (attackWindupVfx != null)
+                attackWindupVfx.SetActive(true);
         }
 
         if (!aimLocked && elapsed >= chargeTime - aimLockTime)
@@ -228,6 +229,8 @@ public class SniperEnemyController : EnemyRobotController
         }
 
         //FEEDBACK COLPO RANGED
+        if (attackExeVfx != null)
+            attackExeVfx.SetActive(true);
         shotLine.Fire(origin, end);
 
         StartCoroutine(ResetAttackAnimation());
