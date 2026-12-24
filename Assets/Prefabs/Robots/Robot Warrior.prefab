@@ -124,7 +124,17 @@ MonoBehaviour:
   robotsList: {fileID: 11400000, guid: 5627ded74bb4beb49a69bbe78364dd43, type: 2}
   meleeHitbox: {fileID: 7145400150588430474}
   meleeAnimation: {fileID: 9011090951075127511}
-  animator: {fileID: 0}
+  animator: {fileID: 3561575112867841179}
+  cameraPivot: {fileID: 5338591826487423830}
+  muzzle: {fileID: 0}
+  shotLine: {fileID: 0}
+  playerParameters:
+    hitPointsMultiplier: 1
+    speedScale: 1
+    jumpHeight: 1
+    flyVerticalSpeed: 4
+    attackOriginHeight: 0.5
+    aimLookSensitivityMultiplier: 0.6
   speedScale: 1
   rotationSpeed: 720
   repathInterval: 0.25

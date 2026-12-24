@@ -1,4 +1,3 @@
-
 using System;
 using System.Collections;
 using System.Collections.Generic;
@@ -6,6 +5,19 @@ using UnityEngine;
 using UnityEngine.AI;
 using UnityEngine.Serialization;
 using Random = UnityEngine.Random;
+
+// Parametri che il PG riceve da questo robot quando se ne impossessa.
+[Serializable]
+public class PlayerRobotParameters
+{
+    [Tooltip("Punti ferita del PG = punti ferita del profilo del robot x questo valore.")]
+    public float hitPointsMultiplier = 2f;
+    public float speedScale = 1f;
+    public float jumpHeight = 1.2f;
+    public float flyVerticalSpeed = 4f;
+    public float attackOriginHeight = 1f;
+    [Range(0.1f, 1f)] public float aimLookSensitivityMultiplier = 0.6f;
+}
 
 [RequireComponent(typeof(NavMeshAgent))]
 public abstract class EnemyRobotController : MonoBehaviour, IDamageable
@@ -28,6 +40,14 @@ public abstract class EnemyRobotController : MonoBehaviour, IDamageable
     [SerializeField] protected Animator animator;
     private static readonly int SpeedHash = Animator.StringToHash("Speed");
     private static readonly int JumpHash = Animator.StringToHash("Jump");
+    private static readonly int DeadHash = Animator.StringToHash("Dead");
+
+    [Header("Player Possession")]
+    [Tooltip("Riferimenti e parametri che il PG riceve quando prende il controllo di questo robot.")]
+    [SerializeField] private Transform cameraPivot;
+    [SerializeField] protected Transform muzzle;
+    [SerializeField] protected ShotLineVfx shotLine;
+    [SerializeField] private PlayerRobotParameters playerParameters = new PlayerRobotParameters();
 
     [Header("Movement")]
     [SerializeField] private float speedScale = 1f;
@@ -71,19 +91,50 @@ public abstract class EnemyRobotController : MonoBehaviour, IDamageable
 
     public Vector3 ClaimedPoint { get; private set; }
     public float CurrentHitPoints => currentHitPoints;
+    public bool IsDead => isDead;
+    public bool IsPlayerControlled => isPlayerControlled;
+
+    // Dati che il PG legge quando se ne impossessa.
+    public RobotType Kind => EnemyType;
+    public Transform CameraPivot => cameraPivot;
+    public Transform Muzzle => muzzle;
+    public MeleeHitbox Hitbox => meleeHitbox;
+    public MeleeAttackAnimation MeleeAnim => meleeAnimation;
+    public Animator RobotAnimator => animator;
+    public CharacterController CharacterController => characterController;
+    public PlayerRobotParameters PlayerParameters => playerParameters;
+
+    public ShotLineVfx ShotLine
+    {
+        get
+        {
+            if (shotLine == null) shotLine = GetComponentInChildren<ShotLineVfx>(true);
+            if (shotLine == null) shotLine = ShotLineVfx.CreateDefault(transform);
+            return shotLine;
+        }
+    }
 
     protected abstract RobotType EnemyType { get; }
 
     private static readonly List<EnemyRobotController> ActiveEnemies = new();
 
+    private CharacterController characterController;
+    private CapsuleCollider capsule;
+
     private float currentHitPoints;
     private float nextRepathTime = float.NegativeInfinity;
     private bool meleeAttackActive;
+    private bool isDead;
+    private bool isPlayerControlled;
+    private bool pausedByPlayerDeath;
 
     protected virtual void Awake()
     {
         Agent = GetComponent<NavMeshAgent>();
         Agent.updateRotation = false;
+
+        characterController = GetComponent<CharacterController>();
+        capsule = GetComponent<CapsuleCollider>();
 
         if (delaysVsFighter == null || delaysVsFighter.Length == 0)
             delaysVsFighter = DefaultJumpDelays(0f, 0.15f);
@@ -96,16 +147,26 @@ public abstract class EnemyRobotController : MonoBehaviour, IDamageable
 
         if (player == null)
             player = FindFirstObjectByType<RobotPlayerController>();
-        
+
         if (player != null)
-            PlayerTarget = player.transform.GetComponentInChildren<CharacterController>().transform;
+        {
+            CharacterController playerController = player.transform.GetComponentInChildren<CharacterController>();
+            if (playerController != null)
+                PlayerTarget = playerController.transform;
+
+            // Il robot che è figlio del PLAYER è il PG: il danno che riceve va al player.
+            isPlayerControlled = transform.IsChildOf(player.transform);
+
+            player.OnPlayerDeath += HandlePlayerDeath;
+            player.OnPlayerRespawn += HandlePlayerRespawn;
+        }
 
         if (meleeHitbox == null)
             meleeHitbox = GetComponentInChildren<MeleeHitbox>();
 
         if (meleeAnimation == null)
             meleeAnimation = GetComponentInChildren<MeleeAttackAnimation>();
-        
+
         if (animator == null)
             animator = GetComponentInChildren<Animator>();
 
@@ -122,6 +183,14 @@ public abstract class EnemyRobotController : MonoBehaviour, IDamageable
         Agent.speed = movementSpeed;
         currentHitPoints = Profile.maxHitPoints;
         ClaimedPoint = transform.position;
+    }
+
+    protected virtual void OnDestroy()
+    {
+        if (player == null) return;
+
+        player.OnPlayerDeath -= HandlePlayerDeath;
+        player.OnPlayerRespawn -= HandlePlayerRespawn;
     }
 
     protected virtual void OnEnable()
@@ -143,23 +212,34 @@ public abstract class EnemyRobotController : MonoBehaviour, IDamageable
     {
         ActiveEnemies.Remove(this);
 
+        // Ferma i salti in corso: il finally della coroutine riporta l'agente sul NavMesh.
+        StopAllCoroutines();
+        StopMoving();
+
         if (meleeAnimation != null)
         {
             meleeAnimation.HitboxEnabled -= HandleHitboxEnabled;
             meleeAnimation.HitboxDisabled -= HandleHitboxDisabled;
             meleeAnimation.AttackEnded -= HandleAttackEnded;
             meleeAnimation.Aborted -= HandleAttackAborted;
+
+            meleeAnimation.Cancel();
         }
 
         if (meleeHitbox != null)
             meleeHitbox.Deactivate();
 
         meleeAttackActive = false;
+        IsJumping = false;
+        ResetAttackDelay();
+
+        if (animator != null)
+            animator.SetFloat(SpeedHash, 0f);
     }
 
     protected virtual void Update()
     {
-        if (player != null)
+        if (player != null && PlayerTarget != null)
             FacePlayer();
 
         UpdateMovementAnimation();
@@ -189,7 +269,7 @@ public abstract class EnemyRobotController : MonoBehaviour, IDamageable
 
     protected void FacePlayer()
     {
-        if (player == null) return;
+        if (player == null || PlayerTarget == null) return;
 
         Vector3 direction = PlayerTarget.position - transform.position;
         direction.y = 0f;
@@ -234,7 +314,7 @@ public abstract class EnemyRobotController : MonoBehaviour, IDamageable
 
     protected bool IsPlayerInEnemyAttackRange()
     {
-        if (player == null || Profile == null) return false;
+        if (player == null || PlayerTarget == null || Profile == null) return false;
 
         Vector3 direction = PlayerTarget.position - transform.position;
         direction.y = 0f;
@@ -649,22 +729,128 @@ public abstract class EnemyRobotController : MonoBehaviour, IDamageable
         return false;
     }
 
+    // Robot vivo più vicino alla posizione data, tra quelli attivi.
+    public static EnemyRobotController FindNearest(Vector3 position, EnemyRobotController exclude = null)
+    {
+        EnemyRobotController best = null;
+        float bestSqrDistance = float.MaxValue;
+
+        foreach (EnemyRobotController enemy in ActiveEnemies)
+        {
+            if (enemy == exclude || enemy.isDead || enemy.isPlayerControlled) continue;
+
+            float sqrDistance = (enemy.transform.position - position).sqrMagnitude;
+            if (sqrDistance >= bestSqrDistance) continue;
+
+            best = enemy;
+            bestSqrDistance = sqrDistance;
+        }
+
+        return best;
+    }
+
+    #region Damage and death
+
     public void TakeDamage(
         float amount,
         Vector3 knockbackDirection,
         float knockbackDistance,
         GameObject source)
     {
+        // Se questo robot è il PG, il danno non lo subisce il robot ma il player.
+        if (isPlayerControlled)
+        {
+            if (player != null)
+                player.TakeDamage(amount, knockbackDirection, knockbackDistance, source);
+
+            return;
+        }
+
+        if (isDead) return;
+
         currentHitPoints -= amount;
 
         if (currentHitPoints <= 0f)
-        {
-            //gameObject.GetComponent<NavMeshAgent>().enabled = false;
-            //gameObject.GetComponent<CapsuleCollider>().enabled = false;
-            if (animator != null)
-                animator.SetTrigger("Dead");
-        }
+            Die();
     }
+
+    private void Die()
+    {
+        isDead = true;
+        currentHitPoints = 0f;
+
+        // Disabilitare il componente ferma Update (quindi IA e attacchi) e, tramite OnDisable,
+        // coroutine, animazione d'attacco e hitbox.
+        enabled = false;
+        StopMoving();
+
+        if (capsule != null) capsule.enabled = false;
+        if (Agent != null) Agent.enabled = false;
+
+        if (animator != null)
+            animator.SetTrigger(DeadHash);
+    }
+
+    #endregion
+    #region Player possession
+
+    // Il PG prende il controllo di questo robot: l'IA si ferma e il robot usa il CharacterController.
+    public void BecomePlayerRobot()
+    {
+        isPlayerControlled = true;
+        pausedByPlayerDeath = false;
+        PlayerTarget = null;
+
+        enabled = false;
+
+        if (Agent != null) Agent.enabled = false;
+        if (capsule != null) capsule.enabled = false;
+        if (characterController != null) characterController.enabled = true;
+    }
+
+    // Il PG lascia questo robot, che torna a essere un nemico con i punti ferita che aveva prima.
+    // L'IA riparte quando il player rinasce (OnPlayerRespawn), non subito.
+    public void BecomeEnemy()
+    {
+        isPlayerControlled = false;
+        pausedByPlayerDeath = true;
+        PlayerTarget = null;
+
+        if (characterController != null) characterController.enabled = false;
+        if (capsule != null) capsule.enabled = true;
+
+        if (Agent != null)
+        {
+            Agent.enabled = true;
+            EnsureAgentOnNavMesh();
+        }
+
+        ClaimedPoint = transform.position;
+    }
+
+    private void HandlePlayerDeath()
+    {
+        PlayerTarget = null;
+
+        if (isDead || isPlayerControlled) return;
+
+        pausedByPlayerDeath = true;
+        enabled = false;
+    }
+
+    private void HandlePlayerRespawn(Transform newTarget)
+    {
+        if (isPlayerControlled) return;
+
+        PlayerTarget = newTarget;
+
+        if (!pausedByPlayerDeath || isDead) return;
+
+        pausedByPlayerDeath = false;
+        enabled = true;
+    }
+
+    #endregion
 
     protected virtual void OnDrawGizmosSelected()
     {

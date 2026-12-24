@@ -127,6 +127,16 @@ MonoBehaviour:
   meleeHitbox: {fileID: 0}
   meleeAnimation: {fileID: 0}
   animator: {fileID: 3606043547601389380}
+  cameraPivot: {fileID: 6710262064095600432}
+  muzzle: {fileID: 277957104021292247}
+  shotLine: {fileID: 3716384986923489744}
+  playerParameters:
+    hitPointsMultiplier: 1
+    speedScale: 1
+    jumpHeight: 1
+    flyVerticalSpeed: 4
+    attackOriginHeight: 0.5
+    aimLookSensitivityMultiplier: 0.6
   speedScale: 1
   rotationSpeed: 720
   repathInterval: 0.2
@@ -140,14 +150,13 @@ MonoBehaviour:
   delaysVsWarrior: []
   delaysVsSniper: []
   startDelay: 1
-  muzzle: {fileID: 277957104021292247}
   shotOriginHeight: 1.5
   aimHeight: 0
   aimLockTime: 0.2
+  feedbackTime: 0.5
   hitMask:
     serializedVersion: 2
     m_Bits: 329
-  shotLine: {fileID: 0}
   fallbackTriggerDistance: 6
   fallbackSafeDistance: 9
   fallbackMaxDuration: 3

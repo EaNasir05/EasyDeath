@@ -10,13 +10,12 @@ public class SniperEnemyController : EnemyRobotController
     [SerializeField] private float startDelay = 1f;
 
     [Header("Attack")]
-    [SerializeField] private Transform muzzle;
     [SerializeField] private float shotOriginHeight = 1.2f;
     [SerializeField] private float aimHeight = 1f;
     [SerializeField] private float aimLockTime = 0.35f;
+    [Tooltip("Secondi prima dello sparo in cui viene dato il feedback (una sola volta per attacco). Indipendente da aimLockTime.")]
+    [SerializeField] private float feedbackTime = 0.5f;
     [SerializeField] private LayerMask hitMask = ~0;
-    [Tooltip("Linea del colpo mostrata durante il windup. Se vuoto viene cercata tra i figli o creata.")]
-    [SerializeField] private ShotLineVfx shotLine;
 
     [Header("Fallback")]
     [SerializeField] private float fallbackTriggerDistance = 6f;
@@ -36,6 +35,7 @@ public class SniperEnemyController : EnemyRobotController
 
     private float attackStartTime;
     private bool aimLocked;
+    private bool feedbackSent;
     private Vector3 lockedAimPoint;
     private readonly RaycastHit[] shotBuffer = new RaycastHit[ShotBufferSize];
 
@@ -48,8 +48,8 @@ public class SniperEnemyController : EnemyRobotController
     {
         base.Awake();
 
-        if (shotLine == null) shotLine = GetComponentInChildren<ShotLineVfx>(true);
-        if (shotLine == null) shotLine = ShotLineVfx.CreateDefault(transform);
+        // Cerca la linea tra i figli o ne crea una.
+        shotLine = ShotLine;
     }
 
     protected override void OnEnable()
@@ -68,6 +68,10 @@ public class SniperEnemyController : EnemyRobotController
         base.OnDisable();
 
         if (shotLine != null) shotLine.Hide();
+
+        // Le coroutine sono state fermate: l'animazione non deve restare in carica o in sparo.
+        if (animator != null)
+            animator.SetInteger("AttackState", 0);
     }
 
     protected override void Update()
@@ -123,6 +127,7 @@ public class SniperEnemyController : EnemyRobotController
         state = State.Attack;
         attackStartTime = Time.time;
         aimLocked = false;
+        feedbackSent = false;
         animator.SetInteger("AttackState", 1);
 
         ResetAttackDelay();
@@ -133,6 +138,12 @@ public class SniperEnemyController : EnemyRobotController
     {
         float chargeTime = Profile.windupTime;
         float elapsed = Time.time - attackStartTime;
+
+        if (!feedbackSent && elapsed >= chargeTime - feedbackTime)
+        {
+            feedbackSent = true;
+            Debug.Log("FEEDBACK SHOOT");
+        }
 
         if (!aimLocked && elapsed >= chargeTime - aimLockTime)
         {
@@ -223,6 +234,8 @@ public class SniperEnemyController : EnemyRobotController
         shotLine.Fire(origin, end);
 
         StartCoroutine(ResetAttackAnimation());
+
+        Debug.DrawLine(origin, end, Color.red, 0.15f);
     }
 
     private IEnumerator ResetAttackAnimation()

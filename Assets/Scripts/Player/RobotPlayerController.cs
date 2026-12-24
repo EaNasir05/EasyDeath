@@ -1,6 +1,7 @@
 using System;
 using System.Collections;
 using System.Collections.Generic;
+using Unity.Cinemachine;
 using UnityEngine;
 using UnityEngine.InputSystem;
 using Random = UnityEngine.Random;
@@ -12,7 +13,7 @@ public interface IDamageable
     public void TakeDamage(float amount, Vector3 knockbackDirection, float knockbackDistance, GameObject source);
 }
 
-public class RobotPlayerController : MonoBehaviour
+public class RobotPlayerController : MonoBehaviour, IDamageable
 {
     [Header("References")]
     [SerializeField] private InputHandler inputHandler;
@@ -51,19 +52,41 @@ public class RobotPlayerController : MonoBehaviour
     [SerializeField] private LayerMask hitMask = ~0;
     [SerializeField] private float attackOriginHeight = 1f;
 
+    [Header("Lives")]
+    [SerializeField] private int maxLives = 3;
+
+    [Header("Possession")]
+    [Tooltip("Camera Cinemachine che segue il PG: durante il cambio di PG si sposta verso il nuovo cameraPivot.")]
+    [SerializeField] private CinemachineCamera cinemachineCamera;
+    [SerializeField] private float cameraTransitionDuration = 1f;
+    [SerializeField] private string playerLayerName = "Player";
+    [SerializeField] private string playerTag = "Player";
+    [SerializeField] private string enemyLayerName = "Enemy";
+    [SerializeField] private string enemyTag = "Enemy";
+    [Tooltip("Padre dei robot rilasciati dal PG. Vuoto = radice della scena.")]
+    [SerializeField] private Transform enemiesRoot;
+
     public RobotType CurrentRobotType => currentRobotType;
     public RobotProfile CurrentProfile => currentProfile;
     public AttackState CurrentAttackState => attackState;
     public bool IsAiming => isAiming;
     public float PlanarSpeed => planarVelocity.magnitude;
+    public int CurrentLives => currentLives;
+    public int MaxLives => maxLives;
+    public float CurrentHitPoints => currentHitPoints;
+    public float MaxHitPoints => maxHitPoints;
+    public bool IsTransitioning => isTransitioning;
     public event Action<RobotType> RobotTypeChanged;
     public event Action<bool> AimChanged;
+    public event Action<int, int> LivesChanged;
+    public event Action<float, float> HitPointsChanged;
     public event Action OnPlayerDeath;
     public event Action<Transform> OnPlayerRespawn;
 
     private CharacterController controller;
     private RobotProfile currentProfile;
     private Transform robotTransform;
+    private EnemyRobotController currentRobot;
 
     private Vector2 moveInput;
     private Vector2 lookInput;
@@ -86,11 +109,23 @@ public class RobotPlayerController : MonoBehaviour
     private Coroutine attackRoutine;
     private bool chargingShot;
 
+    private int currentLives;
+    private float maxHitPoints;
+    private float currentHitPoints;
+    private bool inputBlocked;
+    private bool isTransitioning;
+    private bool isGameOver;
+    private Transform cameraTransitionTarget;
+    private int playerLayer = -1;
+    private int enemyLayer = -1;
+
     private void Awake()
     {
         profiles = robotsList.robots;
         currentProfile = robotsList.GetProfile(currentRobotType);
         ResetFlyState();
+        CacheLayers();
+        currentRobot = GetComponentInChildren<EnemyRobotController>(true);
         if (meleeHitbox == null) meleeHitbox = GetComponentInChildren<MeleeHitbox>();
         if (meleeAnimation == null) meleeAnimation = GetComponentInChildren<MeleeAttackAnimation>();
         if (animator == null) animator = GetComponentInChildren<Animator>();
@@ -113,6 +148,8 @@ public class RobotPlayerController : MonoBehaviour
 
         if (aimCamera == null)
             aimCamera = Camera.main;
+
+        InitializePlayerStats();
     }
 
     private void OnEnable()
@@ -127,13 +164,7 @@ public class RobotPlayerController : MonoBehaviour
             inputHandler.OnCrouchInput += HandleCrouchInput;
         }
 
-        if (meleeAnimation != null)
-        {
-            meleeAnimation.HitboxEnabled += HandleMeleeHitboxEnabled;
-            meleeAnimation.HitboxDisabled += HandleMeleeHitboxDisabled;
-            meleeAnimation.AttackEnded += HandleMeleeAttackEnded;
-            meleeAnimation.Aborted += HandleMeleeAborted;
-        }
+        SubscribeMeleeEvents();
 
         if (playerInput != null)
         {
@@ -154,17 +185,33 @@ public class RobotPlayerController : MonoBehaviour
             inputHandler.OnCrouchInput -= HandleCrouchInput;
         }
 
-        if (meleeAnimation != null)
-        {
-            meleeAnimation.HitboxEnabled -= HandleMeleeHitboxEnabled;
-            meleeAnimation.HitboxDisabled -= HandleMeleeHitboxDisabled;
-            meleeAnimation.AttackEnded -= HandleMeleeAttackEnded;
-            meleeAnimation.Aborted -= HandleMeleeAborted;
-        }
+        UnsubscribeMeleeEvents();
 
         if (playerInput != null) playerInput.onControlsChanged -= HandleControlsChanged;
 
         CancelAttack();
+    }
+
+    private void SubscribeMeleeEvents()
+    {
+        if (meleeAnimation == null) return;
+
+        UnsubscribeMeleeEvents();
+
+        meleeAnimation.HitboxEnabled += HandleMeleeHitboxEnabled;
+        meleeAnimation.HitboxDisabled += HandleMeleeHitboxDisabled;
+        meleeAnimation.AttackEnded += HandleMeleeAttackEnded;
+        meleeAnimation.Aborted += HandleMeleeAborted;
+    }
+
+    private void UnsubscribeMeleeEvents()
+    {
+        if (meleeAnimation == null) return;
+
+        meleeAnimation.HitboxEnabled -= HandleMeleeHitboxEnabled;
+        meleeAnimation.HitboxDisabled -= HandleMeleeHitboxDisabled;
+        meleeAnimation.AttackEnded -= HandleMeleeAttackEnded;
+        meleeAnimation.Aborted -= HandleMeleeAborted;
     }
 
     #region Change Robot
@@ -197,14 +244,25 @@ public class RobotPlayerController : MonoBehaviour
 
     private void HandleMoveInput(Vector2 value) => moveInput = value;
     private void HandleLookInput(Vector2 value) => lookInput = value;
-    private void HandleAttackInput() => TryAttack();
-    private void HandleAimInput(bool aiming) => SetAiming(aiming);
+
+    private void HandleAttackInput()
+    {
+        if (inputBlocked) return;
+        TryAttack();
+    }
+
+    private void HandleAimInput(bool aiming)
+    {
+        if (inputBlocked) aiming = false;
+        SetAiming(aiming);
+    }
+
     private void HandleCrouchInput(bool pressed) => crouchHeld = pressed;
 
     private void HandleJumpInput(bool pressed)
     {
         jumpHeld = pressed;
-        if (pressed) TryJump();
+        if (pressed && !inputBlocked) TryJump();
     }
 
     private void HandleControlsChanged(PlayerInput input)
@@ -242,8 +300,8 @@ public class RobotPlayerController : MonoBehaviour
 
     private void HandleMovement()
     {
-        //Vector2 input = usingGamepad ? moveInput : SnapToEightDirections(moveInput);
-        Vector2 input = moveInput;
+        // Con i comandi bloccati il PG non riceve input, ma continua a subire la gravità.
+        Vector2 input = inputBlocked ? Vector2.zero : moveInput;
         animator.SetFloat(SpeedHash, Math.Abs(input.x) + Math.Abs(input.y));
 
         Vector3 direction = Quaternion.Euler(0f, yaw, 0f) * new Vector3(input.x, 0f, input.y);
@@ -265,7 +323,7 @@ public class RobotPlayerController : MonoBehaviour
 
         if (currentProfile.canFly)
         {
-            float altitudeInput = (jumpHeld ? 1f : 0f) - (crouchHeld ? 1f : 0f);
+            float altitudeInput = inputBlocked ? 0f : (jumpHeld ? 1f : 0f) - (crouchHeld ? 1f : 0f);
             currentFlyHeight = Mathf.Clamp(
                 currentFlyHeight + altitudeInput * currentProfile.flyClimbSpeed * Time.deltaTime,
                 currentProfile.flyMinHeight,
@@ -322,7 +380,7 @@ public class RobotPlayerController : MonoBehaviour
         float targetY = lastGroundY + currentFlyHeight;
         return Mathf.Clamp((targetY - bodyPosition.y) * 5f, -flyVerticalSpeed, flyVerticalSpeed);
     }
-    
+
     private void HandleRotation()
     {
         if (robotTransform == null) return;
@@ -340,6 +398,8 @@ public class RobotPlayerController : MonoBehaviour
     {
         if (cameraPivot == null) return;
 
+        Vector2 look = inputBlocked ? Vector2.zero : lookInput;
+
         float sensitivity = usingGamepad
             ? lookSensitivityGamepad * Time.deltaTime
             : lookSensitivityMouse;
@@ -347,8 +407,8 @@ public class RobotPlayerController : MonoBehaviour
         if (isAiming)
             sensitivity *= aimLookSensitivityMultiplier;
 
-        yaw += lookInput.x * sensitivity;
-        pitch = Mathf.Clamp(pitch - lookInput.y * sensitivity, minPitch, maxPitch);
+        yaw += look.x * sensitivity;
+        pitch = Mathf.Clamp(pitch - look.y * sensitivity, minPitch, maxPitch);
 
         cameraPivot.localRotation = Quaternion.Euler(pitch, 0f, 0f);
     }
@@ -516,7 +576,7 @@ public class RobotPlayerController : MonoBehaviour
     private Vector3 GetShotDirection(RobotProfile profile, Vector3 origin, float spreadAngle)
     {
         Vector3 direction = Quaternion.Euler(0f, yaw, 0f) * Vector3.forward;
-        
+
         if (aimCamera != null)
         {
             Ray cameraRay = aimCamera.ViewportPointToRay(new Vector3(0.5f, 0.5f, 0f));
@@ -607,6 +667,245 @@ public class RobotPlayerController : MonoBehaviour
         sphere.transform.SetPositionAndRotation(position, rotation);
         sphere.transform.localScale = Vector3.one * 0.15f;
         return sphere;
+    }
+
+    #endregion
+    #region Hit points and lives
+
+    private void InitializePlayerStats()
+    {
+        currentLives = maxLives;
+        LivesChanged?.Invoke(currentLives, maxLives);
+
+        if (currentRobot != null)
+            ApplyRobotParameters(currentRobot.PlayerParameters);
+
+        RestoreHitPoints();
+    }
+
+    // Punti ferita del PG = punti ferita del profilo del robot x moltiplicatore del robot.
+    private void RestoreHitPoints()
+    {
+        float multiplier = currentRobot != null ? currentRobot.PlayerParameters.hitPointsMultiplier : 1f;
+
+        maxHitPoints = currentProfile.maxHitPoints * multiplier;
+        currentHitPoints = maxHitPoints;
+        HitPointsChanged?.Invoke(currentHitPoints, maxHitPoints);
+    }
+
+    private void ApplyRobotParameters(PlayerRobotParameters parameters)
+    {
+        speedScale = parameters.speedScale;
+        jumpHeight = parameters.jumpHeight;
+        flyVerticalSpeed = parameters.flyVerticalSpeed;
+        attackOriginHeight = parameters.attackOriginHeight;
+        aimLookSensitivityMultiplier = parameters.aimLookSensitivityMultiplier;
+    }
+
+    // Il danno al PG arriva qui tramite l'EnemyRobotController del robot controllato.
+    // source è il GameObject di chi ha colpito: il suo robot diventerà il nuovo PG.
+    public void TakeDamage(float amount, Vector3 knockbackDirection, float knockbackDistance, GameObject source)
+    {
+        if (isTransitioning || isGameOver) return;
+
+        currentHitPoints = Mathf.Max(0f, currentHitPoints - amount);
+        HitPointsChanged?.Invoke(currentHitPoints, maxHitPoints);
+
+        if (currentHitPoints > 0f) return;
+
+        LoseLife(source);
+    }
+
+    private void LoseLife(GameObject killer)
+    {
+        isTransitioning = true;
+        inputBlocked = true;
+
+        currentLives = Mathf.Max(0, currentLives - 1);
+        LivesChanged?.Invoke(currentLives, maxLives);
+        Debug.Log($"[Player] Vita persa. Vite rimaste: {currentLives}/{maxLives}");
+
+        // Va scelto prima di OnPlayerDeath: da quel momento i nemici si fermano e escono dall'elenco degli attivi.
+        EnemyRobotController next = currentLives > 0 ? ResolveNextRobot(killer) : null;
+
+        CancelAttack();
+        ChangeAiming(false);
+
+        OnPlayerDeath?.Invoke();
+
+        if (currentLives <= 0)
+        {
+            isGameOver = true;
+            Debug.Log("[Player] GAME OVER");
+            return;
+        }
+
+        if (next == null || currentRobot == null)
+        {
+            // Nessun robot a cui passare il controllo: si resta nel robot attuale con i punti ferita ripristinati.
+            Debug.LogWarning("[Player] Nessun nemico disponibile per il cambio di PG.", this);
+            RestoreHitPoints();
+            isTransitioning = false;
+            inputBlocked = false;
+            OnPlayerRespawn?.Invoke(BodyTransform);
+            return;
+        }
+
+        StartCoroutine(PossessRoutine(next));
+    }
+
+    private EnemyRobotController ResolveNextRobot(GameObject killer)
+    {
+        EnemyRobotController attacker = killer != null ? killer.GetComponentInParent<EnemyRobotController>() : null;
+
+        if (attacker != null && attacker != currentRobot && !attacker.IsDead && !attacker.IsPlayerControlled)
+            return attacker;
+
+        return EnemyRobotController.FindNearest(BodyTransform.position, currentRobot);
+    }
+
+    #endregion
+    #region Possession
+
+    private IEnumerator PossessRoutine(EnemyRobotController next)
+    {
+        // Un frame di attesa: il danno è stato inflitto dentro un callback fisico, non conviene cambiare gerarchia lì.
+        yield return null;
+
+        Vector3 cameraStartPosition = cameraPivot != null ? cameraPivot.position : BodyTransform.position;
+        Quaternion cameraStartRotation = cameraPivot != null ? cameraPivot.rotation : BodyTransform.rotation;
+
+        EnemyRobotController previous = currentRobot;
+
+        ReleaseRobot(previous);
+        TakeControlOf(next);
+
+        yield return CameraTransition(cameraStartPosition, cameraStartRotation, cameraPivot);
+
+        isTransitioning = false;
+        inputBlocked = false;
+
+        // Solo ora i nemici ricevono il nuovo bersaglio e riprendono a funzionare.
+        OnPlayerRespawn?.Invoke(robotTransform);
+    }
+
+    // Il vecchio PG torna un nemico: layer, tag, hitbox e componenti da nemico. I suoi punti ferita non sono cambiati.
+    private void ReleaseRobot(EnemyRobotController robot)
+    {
+        UnsubscribeMeleeEvents();
+
+        SetLayerAndTag(robot.gameObject, enemyLayer, enemyTag);
+        robot.transform.SetParent(enemiesRoot, true);
+
+        if (robot.Hitbox != null)
+            robot.Hitbox.SetTargetLayers(LayerMaskOf(playerLayer));
+
+        robot.BecomeEnemy();
+    }
+
+    // Il nuovo PG: layer, tag, figlio di PLAYER, riferimenti, tipo di robot e statistiche.
+    private void TakeControlOf(EnemyRobotController robot)
+    {
+        robot.BecomePlayerRobot();
+
+        SetLayerAndTag(robot.gameObject, playerLayer, playerTag);
+        robot.transform.SetParent(transform, true);
+
+        if (robot.Hitbox != null)
+            robot.Hitbox.SetTargetLayers(LayerMaskOf(enemyLayer));
+
+        currentRobot = robot;
+        robotTransform = robot.transform;
+        controller = robot.CharacterController;
+        cameraPivot = robot.CameraPivot;
+        muzzle = robot.Muzzle;
+        meleeHitbox = robot.Hitbox;
+        meleeAnimation = robot.MeleeAnim;
+        animator = robot.RobotAnimator;
+        shotLine = robot.ShotLine;
+        SubscribeMeleeEvents();
+
+        jumpHeld = false;
+        crouchHeld = false;
+
+        ApplyRobotParameters(robot.PlayerParameters);
+        SetRobotType(robot.Kind);
+        RestoreHitPoints();
+
+        yaw = robotTransform.eulerAngles.y;
+        if (cameraPivot != null)
+        {
+            pitch = cameraPivot.localEulerAngles.x;
+            if (pitch > 180f) pitch -= 360f;
+        }
+    }
+
+    private IEnumerator CameraTransition(Vector3 fromPosition, Quaternion fromRotation, Transform toPivot)
+    {
+        float duration = Mathf.Max(0f, cameraTransitionDuration);
+
+        if (cinemachineCamera == null || toPivot == null)
+        {
+            if (duration > 0f) yield return new WaitForSeconds(duration);
+            yield break;
+        }
+
+        if (cameraTransitionTarget == null)
+        {
+            cameraTransitionTarget = new GameObject("CameraTransitionTarget").transform;
+            cameraTransitionTarget.SetParent(transform, false);
+        }
+
+        cameraTransitionTarget.SetPositionAndRotation(fromPosition, fromRotation);
+        SetCameraTrackingTarget(cameraTransitionTarget);
+
+        for (float t = 0f; t < duration; t += Time.deltaTime)
+        {
+            float k = Mathf.SmoothStep(0f, 1f, t / duration);
+
+            cameraTransitionTarget.SetPositionAndRotation(
+                Vector3.Lerp(fromPosition, toPivot.position, k),
+                Quaternion.Slerp(fromRotation, toPivot.rotation, k));
+
+            yield return null;
+        }
+
+        SetCameraTrackingTarget(toPivot);
+    }
+
+    private void SetCameraTrackingTarget(Transform target)
+    {
+        CameraTarget cameraTarget = cinemachineCamera.Target;
+        cameraTarget.TrackingTarget = target;
+        cinemachineCamera.Target = cameraTarget;
+    }
+
+    private void CacheLayers()
+    {
+        playerLayer = LayerMask.NameToLayer(playerLayerName);
+        enemyLayer = LayerMask.NameToLayer(enemyLayerName);
+
+        if (playerLayer < 0 || enemyLayer < 0)
+            Debug.LogWarning($"[RobotPlayerController] Layer '{playerLayerName}' o '{enemyLayerName}' non trovato: il cambio di PG non cambierà i layer.", this);
+    }
+
+    private static LayerMask LayerMaskOf(int layer)
+    {
+        return layer >= 0 ? 1 << layer : 0;
+    }
+
+    private void SetLayerAndTag(GameObject robot, int layer, string tag)
+    {
+        if (layer >= 0) robot.layer = layer;
+
+        try
+        {
+            robot.tag = tag;
+        }
+        catch (UnityException)
+        {
+            Debug.LogWarning($"[RobotPlayerController] Il tag '{tag}' non esiste nel progetto.", this);
+        }
     }
 
     #endregion

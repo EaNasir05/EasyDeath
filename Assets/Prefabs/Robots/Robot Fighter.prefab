@@ -246,6 +246,16 @@ MonoBehaviour:
   meleeHitbox: {fileID: 3212983577751518391}
   meleeAnimation: {fileID: 5683963158537085119}
   animator: {fileID: 4564331148748732038}
+  cameraPivot: {fileID: 8511704587201561406}
+  muzzle: {fileID: 0}
+  shotLine: {fileID: 0}
+  playerParameters:
+    hitPointsMultiplier: 1
+    speedScale: 1
+    jumpHeight: 1
+    flyVerticalSpeed: 4
+    attackOriginHeight: 0.5
+    aimLookSensitivityMultiplier: 0.6
   speedScale: 1
   rotationSpeed: 720
   repathInterval: 0.25

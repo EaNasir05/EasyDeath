@@ -33,6 +33,11 @@ public class MeleeHitbox : MonoBehaviour
         this.hitAllTargets = hitAllTargets;
     }
 
+    public void SetTargetLayers(LayerMask layers)
+    {
+        targetLayers = layers;
+    }
+
     public void Activate()
     {
         alreadyHit.Clear();
